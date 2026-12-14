@@ -88,3 +88,21 @@ test("a folder inside a repo is walked through on its own", async () => {
   assert.match(wt.subtitle, /api folder/);
   assert.deepEqual(verify(wt, join(repo, "api")).problems, []);
 });
+
+test("the import graph resolves relative, package and JS imports", async () => {
+  const { importGraph } = await import("../src/graph.js");
+  const repo = mkdtempSync(join(tmpdir(), "walkthrough-"));
+  mkdirSync(join(repo, "pkg"));
+  mkdirSync(join(repo, "web"));
+  writeFileSync(join(repo, "pkg", "__init__.py"), "");
+  writeFileSync(join(repo, "pkg", "a.py"), "from . import b, c as cc\nfrom .d import thing\nimport os\n");
+  for (const f of ["b", "c", "d"]) writeFileSync(join(repo, "pkg", `${f}.py`), "x = 1\n");
+  writeFileSync(join(repo, "main.py"), "from pkg import a\n");
+  writeFileSync(join(repo, "web", "app.js"), "import { x } from './util';\nconst y = require('../web/util.js');\nimport 'react';\n");
+  writeFileSync(join(repo, "web", "util.js"), "export const x = 1;\n");
+  const files = ["pkg/__init__.py", "pkg/a.py", "pkg/b.py", "pkg/c.py", "pkg/d.py", "main.py", "web/app.js", "web/util.js"];
+  const g = importGraph(repo, files);
+  assert.deepEqual([...g.get("pkg/a.py").keys()].sort(), ["pkg/b.py", "pkg/c.py", "pkg/d.py"]);
+  assert.deepEqual([...g.get("main.py").keys()], ["pkg/a.py"]);
+  assert.deepEqual([...g.get("web/app.js").keys()], ["web/util.js"]);
+});

@@ -211,5 +211,6 @@ export function scan(repo) {
     tests: files.filter((f) => /(^|\/)(tests?|__tests__|spec)\//.test(f) || /\.(test|spec)\.\w+$/.test(f) || /(^|\/)test_\w+\.py$/.test(f)).length,
     workflows: files.filter((f) => f.startsWith(".github/workflows/")),
     tree: files.slice(0, 600),
+    paths: files,
   };
 }

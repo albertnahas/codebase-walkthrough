@@ -11,13 +11,14 @@ import { verify } from "../src/check.js";
 import { draft } from "../src/draft.js";
 import { prune } from "../src/prune.js";
 import { scan } from "../src/scan.js";
+import { serve } from "../src/serve.js";
 import { renderVideo } from "../src/video.js";
 
 const HELP = `walkthrough: a codebase as an interactive onboarding page and a video
 
   walkthrough <folder> [-o <dir>] [--video] [--no-ai] [--no-open]
       The one command: scan a repo or any folder in it, write the story, build the
-      page and open it. Uses Claude Code to read the code when \`claude\` is
+      page and open it from a local server (Ctrl+C to stop). Uses Claude Code to read the code when \`claude\` is
       installed, else a static draft. --video also renders the first track.
       Writes walkthroughs/<name>/ (walkthrough.json, index.html, <track>.mp4).
 
@@ -28,6 +29,9 @@ const HELP = `walkthrough: a codebase as an interactive onboarding page and a vi
       whose anchor moved.
   walkthrough build <walkthrough.json> [--repo <dir>] [-o page.html] [--open]
       Write the interactive page: one HTML file that works offline.
+  walkthrough serve <walkthrough.json> [--repo <dir>] [--no-open]
+      Rebuild the page next to the scene file and open it from a local server, so
+      its Video button can make a film of any track.
   walkthrough video <walkthrough.json> [--repo <dir>] [--track <id>] [-o out.mp4]
                     [--voice <id>|none] [--project <dir>] [--no-render]
       Render one track to MP4, narrated by Kokoro running locally (installed on
@@ -91,11 +95,20 @@ async function analyze(repo, out, { ai, model }) {
   return wt;
 }
 
-function build(wt, repo, out) {
+// The page, with any film already made next to it (<track>.mp4) ready to play.
+function build(wt, repo, out, sceneFile) {
   const { problems } = verify(wt, repo);
   if (problems.length) die(problems.map((p) => `✗ ${p}`).join("\n") + "\nfix these first (walkthrough verify --fix helps)");
-  writeFileSync(out, buildPage(wt, repo));
+  const videos = Object.fromEntries(wt.tracks.filter((t) => existsSync(join(dirname(out), `${t.id}.mp4`))).map((t) => [t.id, `${t.id}.mp4`]));
+  writeFileSync(out, buildPage(wt, repo, { videos, scene: relative(dirname(out), sceneFile) }));
   console.log(`wrote ${out}`);
+}
+
+// Serve the folder so the page's Video button can make films; runs until Ctrl+C.
+async function open(wt, repo, dir, args) {
+  const url = await serve({ wt, repo, dir, voice: args.voice || "am_michael" });
+  console.log(`\nopen ${url}  (the Video button makes a film of any track; Ctrl+C to stop)`);
+  if (!args["no-open"]) openFile(url);
 }
 
 async function video(wt, repo, out, args) {
@@ -113,7 +126,7 @@ async function video(wt, repo, out, args) {
 async function main() {
   const [cmd, target] = process.argv.slice(2);
   if (!cmd || ["help", "--help", "-h"].includes(cmd)) return console.log(HELP);
-  const commands = ["analyze", "verify", "build", "video"];
+  const commands = ["analyze", "verify", "build", "serve", "video"];
 
   // The one command: walkthrough <folder>.
   if (!commands.includes(cmd)) {
@@ -127,13 +140,13 @@ async function main() {
     const ai = !args["no-ai"] && claudeInstalled();
     if (!ai && !args["no-ai"]) console.log("tip: install Claude Code (`claude`) for a walkthrough written from the code itself");
     const wt = await analyze(repo, file, { ai, model: args.model });
-    build(wt, repo, join(dir, "index.html"));
-    if (!args["no-open"]) openFile(join(dir, "index.html"));
     if (args.video) {
       const track = args.track || wt.tracks[0].id;
       await video(wt, repo, join(dir, `${track}.mp4`), { ...args, track });
     }
-    console.log(`\nedit ${relative(process.cwd(), file)} and rerun \`walkthrough build\` or \`walkthrough video\` on it`);
+    build(wt, repo, join(dir, "index.html"), file);
+    console.log(`edit ${relative(process.cwd(), file)}, then \`walkthrough serve ${relative(process.cwd(), file)}\` to see it again`);
+    if (!args["no-open"]) await open(wt, repo, dir, args);
     return;
   }
 
@@ -163,8 +176,12 @@ async function main() {
     console.log(`✓ ${refs} code references match ${repo}`);
   } else if (cmd === "build") {
     const out = resolve(args.out || file.replace(/\.json$/, "") + ".html");
-    build(wt, repo, out);
+    build(wt, repo, out, file);
     if (args.open) openFile(out);
+  } else if (cmd === "serve") {
+    const dir = dirname(file);
+    build(wt, repo, join(dir, "index.html"), file);
+    await open(wt, repo, dir, args);
   } else {
     await video(wt, repo, resolve(args.out || file.replace(/\.json$/, "") + ".mp4"), args);
   }

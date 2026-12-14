@@ -7,3 +7,4 @@ examples-private/
 .DS_Store
 .claude/
 walkthroughs/
+.playwright-mcp/

@@ -8,8 +8,10 @@ import { snippets } from "./check.js";
 const asset = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), "utf8");
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
-export function buildPage(wt, repo) {
-  const data = JSON.stringify({ wt, snippets: snippets(wt, repo) }).replace(/</g, "\\u003c");
+// `videos` maps a track id to a film already made next to the page; `scene` is
+// the scene file's path from the page, for the command the Video panel shows.
+export function buildPage(wt, repo, { videos = {}, scene = "walkthrough.json" } = {}) {
+  const data = JSON.stringify({ wt, snippets: snippets(wt, repo), videos, scene }).replace(/</g, "\\u003c");
   const script = asset("./render.js").replace(/^export /gm, "") + "\n" + asset("../player/player.js");
   return `<!doctype html>
 <html lang="en">
@@ -17,6 +19,7 @@ export function buildPage(wt, repo) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
 <title>Walkthrough</title>
 <style>
 ${asset("../player/diagram.css")}
@@ -27,8 +30,10 @@ ${asset("../player/player.css")}
 <header>
   <div class="brand"><h1 id="title"></h1><p id="subtitle"></p></div>
   <nav class="tracks" id="tracks" role="tablist" aria-label="Ways through the code"></nav>
+  <button class="icon-btn" id="video-btn" aria-label="Video of this track" title="Video of this track" aria-expanded="false">${icon("M4 6h11v12H4zM15 10l5-3v10l-5-3")}</button>
   <button class="icon-btn" id="theme" aria-label="Switch light or dark (T)" title="Light or dark (T)">${icon("M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z")}</button>
 </header>
+<aside class="video-panel" id="video-panel" aria-live="polite"></aside>
 <main>
   <section class="stage" aria-label="Architecture">
     <div class="stage-head"><b id="stage-track"></b><span id="stage-hint"></span></div>

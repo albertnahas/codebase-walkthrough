@@ -2,7 +2,7 @@
 // diagramSVG, codeHTML and esc are in scope. Reads the scene file and code
 // excerpts embedded in the page: it works from file:// with no server.
 
-const { wt, snippets } = JSON.parse(document.getElementById("walkthrough-data").textContent);
+const { wt, snippets, videos, scene: sceneFile } = JSON.parse(document.getElementById("walkthrough-data").textContent);
 const $ = (sel) => document.querySelector(sel);
 const root = document.documentElement;
 
@@ -118,6 +118,7 @@ function go(track, sceneIndex) {
   state.scene = sceneIndex;
   closeCard();
   show();
+  if (document.getElementById("video-panel").classList.contains("open")) renderVideoPanel();
 }
 function next() {
   if (state.scene < track().scenes.length - 1) go(state.track, state.scene + 1);
@@ -218,7 +219,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "Home") go(state.track, 0);
   else if (k === "End") go(state.track, track().scenes.length - 1);
   else if (k === "t") toggleTheme();
-  else if (k === "Escape") closeCard() && show();
+  else if (k === "Escape") (closeCard() && show(), toggleVideoPanel(false));
   else if (/^[1-9]$/.test(k) && wt.tracks[+k - 1]) go(+k - 1, 0);
   else if (k === "Enter" && document.activeElement?.classList.contains("node")) openCard(document.activeElement.dataset.node);
   else return;
@@ -231,3 +232,61 @@ const ti = Math.max(0, wt.tracks.findIndex((t) => t.id === hashTrack));
 const si = Math.max(0, wt.tracks[ti].scenes.findIndex((s) => s.id === hashScene));
 setPlaying(false);
 go(ti, si);
+
+// Video of the current track. Served by `walkthrough <folder>`, the page can make
+// the film and play it here; opened as a plain file, it plays a film made
+// earlier or shows the one command that makes it.
+const panel = $("#video-panel");
+let served = null; // per-track status from the local server, or null for a plain file
+let poll = 0;
+
+async function refreshVideos() {
+  try {
+    const r = await fetch("api/videos", { cache: "no-store" });
+    served = r.ok ? await r.json() : null;
+  } catch {
+    served = null;
+  }
+}
+
+function renderVideoPanel() {
+  const t = track();
+  const s = served?.[t.id] || (videos[t.id] ? { state: "done", url: videos[t.id] } : { state: "none" });
+  const cmd = `npx github:albertnahas/codebase-walkthrough video ${sceneFile} --track ${t.id} -o ${t.id}.mp4`;
+  let body;
+  if (s.state === "done")
+    body = `<video controls playsinline preload="metadata" src="${esc(s.url)}"></video><div class="row"><a href="${esc(s.url)}" download>Download ${esc(s.url)}</a>${
+      served ? `<button class="link" data-make>Make it again</button>` : ""
+    }</div>`;
+  else if (s.state === "running")
+    body = `<div class="progress-line"><span class="spinner"></span><span>${esc(s.message || "working")}</span></div><p class="muted">A narrated film takes a few minutes. The first one also downloads the voice once (about 500 MB). You can keep reading meanwhile.</p>`;
+  else if (served)
+    body = `${s.state === "error" ? `<p class="error">${esc(s.message)}</p>` : ""}<p class="muted">A narrated film of this track, made on your machine. It takes a few minutes; the first one also downloads the voice once.</p><button class="nav-btn primary" data-make>Make the video</button>`;
+  else
+    body = `<p class="muted">Make a narrated film of this track on your machine. Run this next to ${esc(sceneFile)}:</p><pre class="cmd"><code>${esc(cmd)}</code></pre><button class="nav-btn" data-copy>Copy</button><p class="muted small">Or open the page with <code>walkthrough &lt;folder&gt;</code> and use this button to make it here.</p>`;
+  panel.innerHTML = `<div class="video-head"><b>Video</b><span>${esc(t.title)}</span><button class="close" aria-label="Close">×</button></div>${body}`;
+  clearTimeout(poll);
+  if (s.state === "running") poll = setTimeout(async () => (await refreshVideos(), panel.classList.contains("open") && renderVideoPanel()), 1500);
+}
+
+async function toggleVideoPanel(open = !panel.classList.contains("open")) {
+  panel.classList.toggle("open", open);
+  $("#video-btn").setAttribute("aria-expanded", String(open));
+  if (open) {
+    await refreshVideos();
+    renderVideoPanel();
+  } else clearTimeout(poll);
+}
+
+$("#video-btn").onclick = () => toggleVideoPanel();
+panel.addEventListener("click", async (e) => {
+  if (e.target.closest(".close")) return toggleVideoPanel(false);
+  if (e.target.closest("[data-copy]")) {
+    await navigator.clipboard.writeText(panel.querySelector(".cmd code").textContent);
+    e.target.closest("[data-copy]").textContent = "Copied";
+  }
+  if (e.target.closest("[data-make]")) {
+    served = await (await fetch(`api/videos?track=${encodeURIComponent(track().id)}`, { method: "POST" })).json();
+    renderVideoPanel();
+  }
+});

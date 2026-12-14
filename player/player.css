@@ -117,3 +117,23 @@ footer { display: flex; align-items: center; gap: 14px; padding: 12px 24px 16px;
 .diagram .node-glow { transition: opacity 0.45s ease; }
 .diagram .edge-base, .diagram .edge-label { transition: opacity 0.5s ease; }
 .diagram .edge-lit { transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s ease; }
+
+.video-panel { position: fixed; z-index: 5; top: 64px; right: 24px; width: min(460px, calc(100vw - 28px)); max-height: calc(100vh - 90px); overflow: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 18px 18px; display: grid; gap: 12px; opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity 0.2s, transform 0.2s; }
+.video-panel.open { opacity: 1; transform: none; pointer-events: auto; }
+.video-head { display: flex; align-items: baseline; gap: 10px; padding-right: 28px; }
+.video-head span { color: var(--muted); font-size: 13px; }
+.video-panel .close { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: 0; background: none; border-radius: 8px; color: var(--muted); font-size: 18px; }
+.video-panel video { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 16 / 9; }
+.video-panel p { margin: 0; font-size: 14px; }
+.video-panel .muted { color: var(--muted); }
+.video-panel .small { font-size: 12.5px; }
+.video-panel .error { color: #d4513b; font-size: 14px; }
+.video-panel .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; }
+.video-panel a { color: var(--accent-ink); }
+.video-panel .link { border: 0; background: none; color: var(--muted); font-size: 13.5px; text-decoration: underline; padding: 0; }
+.video-panel .nav-btn { justify-self: start; }
+.cmd { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--code-bg); border: 1px solid var(--line); font: 12.5px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.progress-line { display: flex; align-items: center; gap: 10px; font: 13px var(--font-mono); color: var(--ink); }
+.spinner { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 900px) { .video-panel { top: auto; bottom: 74px; right: 14px; left: 14px; width: auto; } }

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const FORMAT = readFileSync(fileURLToPath(new URL("../docs/scene-format.md", import.meta.url)), "utf8");
 
 function prompt(facts, draft) {
-  const { tree, ...rest } = facts;
+  const { tree, paths, ...rest } = facts;
   return `You are writing an onboarding walkthrough of the code in the current directory, for an engineer who is about to own it.
 
 ${
@@ -63,6 +63,7 @@ export async function aiWalkthrough(facts, draft, { model } = {}) {
   const out = await run("claude", args, { cwd: facts.repo, env, input: prompt(facts, draft) });
   const reply = JSON.parse(out);
   if (reply.is_error) throw new Error(`claude: ${reply.result}`);
+  if (reply.total_cost_usd) console.log(`  Claude: ${reply.num_turns} turns, about $${reply.total_cost_usd.toFixed(2)} at API prices`);
   const text = reply.result;
   const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
   return JSON.parse(json);

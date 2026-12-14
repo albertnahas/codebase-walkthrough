@@ -4,7 +4,8 @@
 // file per scene, then renders it. Narration comes from local text to speech
 // (Kokoro, see voice.js); the voice length sets each scene's length.
 
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,15 +24,17 @@ const COLORS = {
 const asset = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), "utf8");
 
 let env = process.env;
-function npx(args, cwd) {
-  return execFileSync("npx", [...HF, ...args], { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20 });
+// Async, so a page served by `walkthrough <folder>` stays responsive while a video renders.
+const exec = promisify(execFile);
+async function npx(args, cwd) {
+  return (await exec("npx", [...HF, ...args], { cwd, env, maxBuffer: 64 << 20 })).stdout;
 }
 
 // Every finding of `hyperframes check`, wherever it sits in the report.
-function checkFindings(project) {
+async function checkFindings(project) {
   let out;
   try {
-    out = npx(["check", "--json"], project);
+    out = await npx(["check", "--json"], project);
   } catch (e) {
     out = e.stdout;
   }
@@ -186,7 +189,7 @@ for (const id in D.to.edge) {
 }`;
 }
 
-export async function renderVideo(wt, repo, { track: trackId, out, voice, project, render = true }) {
+export async function renderVideo(wt, repo, { track: trackId, out, voice, project, render = true, log = console.log }) {
   const track = trackId ? wt.tracks.find((t) => t.id === trackId) : wt.tracks[0];
   if (!track) throw new Error(`no track "${trackId}"; tracks: ${wt.tracks.map((t) => t.id).join(", ")}`);
   env = videoEnv();
@@ -196,12 +199,12 @@ export async function renderVideo(wt, repo, { track: trackId, out, voice, projec
 
   const intro = { id: "intro", text: track.summary ? `${wt.title}. ${track.summary}` : `${wt.title}: ${track.title}.` };
   const beats = [intro, ...track.scenes.map((s, i) => ({ id: `s${String(i + 1).padStart(2, "0")}`, text: s.narration, scene: s }))];
-  console.log(`video: ${beats.length} scenes from track "${track.id}"${voice ? `, voice ${voice}` : ""}`);
+  log(`video: ${beats.length} scenes from track "${track.id}"${voice ? `, voice ${voice}` : ""}`);
   let t = 0;
   for (const [i, b] of beats.entries()) {
     const words = b.text.split(/\s+/).length;
     if (voice) {
-      process.stdout.write(`  voice ${i + 1}/${beats.length}\r`);
+      log(`voice ${i + 1}/${beats.length}`);
       b.audio = `assets/${b.id}.wav`;
       b.speech = await speak(b.text, join(project, b.audio), voice);
     } else b.speech = words / 2.6;
@@ -305,15 +308,15 @@ tl.fromTo("#${b.id}-panel", { opacity: 1 }, { opacity: 0, duration: 0.3 }, ${(b.
   writeFileSync(join(project, "package.json"), JSON.stringify({ name: "walkthrough-video", private: true, type: "module" }, null, 2) + "\n");
 
   // Bring each voice clip to about -16 LUFS, as loud as its peaks allow.
-  for (const b of beats.filter((b) => b.audio)) npx(["normalize-audio", "--target", `${b.id}-voice`, "--write", "--json"], project);
-  console.log(`video: project written to ${project} (${total.toFixed(1)} s); checking…`);
-  const findings = checkFindings(project);
+  for (const b of beats.filter((b) => b.audio)) await npx(["normalize-audio", "--target", `${b.id}-voice`, "--write", "--json"], project);
+  log(`video: project written to ${project} (${total.toFixed(1)} s); checking…`);
+  const findings = await checkFindings(project);
   const counts = {};
   for (const f of findings) counts[`${f.severity} ${f.code}`] = (counts[`${f.severity} ${f.code}`] || 0) + 1;
-  for (const [k, n] of Object.entries(counts)) console.log(`  ${n} × ${k}`);
-  for (const f of findings.filter((f) => f.severity === "error").slice(0, 5)) console.log(`  ✗ ${f.sourceFile || ""} ${f.selector || ""}: ${f.message}`);
-  if (!render) return console.log(`video: preview with \`npx hyperframes preview\` in ${project}`);
-  console.log("video: rendering (a few minutes)…");
-  execFileSync("npx", [...HF, "render", "-o", out, "--quiet"], { cwd: project, env, stdio: "inherit" });
-  console.log(`wrote ${out}`);
+  for (const [k, n] of Object.entries(counts)) log(`  ${n} × ${k}`);
+  for (const f of findings.filter((f) => f.severity === "error").slice(0, 5)) log(`  ✗ ${f.sourceFile || ""} ${f.selector || ""}: ${f.message}`);
+  if (!render) return log(`video: preview with \`npx hyperframes preview\` in ${project}`);
+  log("video: rendering (a few minutes)…");
+  await npx(["render", "-o", out, "--quiet"], project);
+  log(`wrote ${out}`);
 }

@@ -38,13 +38,25 @@ export function layout(wt) {
         }
       }
     }
-    const rows = new Map();
-    for (const n of nodes) {
-      const c = typeof n.col === "number" ? n.col : rank.get(n.id);
-      const r = typeof n.row === "number" ? n.row : rows.get(c) ?? 0;
-      rows.set(c, Math.max(rows.get(c) ?? 0, r + 1));
-      grid.set(n.id, { col: c, row: r });
+    // Connected boxes go in columns by rank, a column taller than `max` wraps
+    // into the next one; boxes with no arrows line up in rows underneath.
+    const linked = new Set(wt.edges.flatMap((e) => [e.from, e.to]));
+    const max = Math.max(3, Math.ceil(Math.sqrt(nodes.length)));
+    const byRank = new Map();
+    for (const n of nodes.filter((n) => linked.has(n.id))) byRank.set(rank.get(n.id), [...(byRank.get(rank.get(n.id)) || []), n]);
+    let col = 0;
+    let height = 0;
+    for (const r of [...byRank.keys()].sort((a, b) => a - b)) {
+      const group = byRank.get(r);
+      for (let i = 0; i < group.length; i += max) {
+        group.slice(i, i + max).forEach((n, row) => grid.set(n.id, { col, row }));
+        height = Math.max(height, Math.min(max, group.length - i));
+        col++;
+      }
     }
+    const loose = nodes.filter((n) => !linked.has(n.id));
+    const across = Math.max(col, Math.min(loose.length, max + 1));
+    loose.forEach((n, i) => grid.set(n.id, { col: i % across, row: height + Math.floor(i / across) }));
   }
   // Arrows that skip over boxes in their row arc above it, so leave room on top.
   const arcs = wt.edges.some((e) => grid.has(e.from) && grid.has(e.to) && skips(grid.get(e.from), grid.get(e.to)));
@@ -125,12 +137,19 @@ export function diagramSVG(wt, { prefix = "d" } = {}) {
     )
     .join("");
   // Labels sit above every line. One longer than its gap is shortened, so it never covers a box.
+  // Two labels that would touch are pulled apart along the vertical.
+  const placed = [];
+  const clear = (x, y, w) => !placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 4 && Math.abs(p.y - y) < 26);
   const labels = drawn
     .filter(({ e }) => e.label)
     .map(({ e, mid, room }) => {
       const fit = Math.max(6, Math.floor((room - 24) / 7.2));
       const text = e.label.length > fit ? e.label.slice(0, fit - 1).trimEnd() + "…" : e.label;
-      return `<g class="edge-label" data-edge="${esc(e.id)}" id="${prefix}-l-${esc(e.id)}" transform="translate(${Math.round(mid.x)},${Math.round(mid.y)})"><title>${esc(e.label)}</title><rect x="${-(text.length * 3.6 + 8)}" y="-11" width="${text.length * 7.2 + 16}" height="22" rx="11"/><text text-anchor="middle" dy="4">${esc(text)}</text></g>`;
+      const w = text.length * 7.2 + 16;
+      const x = Math.round(mid.x);
+      const y = Math.round([0, 26, -26, 52, -52].map((d) => mid.y + d).find((y) => clear(x, y, w)) ?? mid.y);
+      placed.push({ x, y, w });
+      return `<g class="edge-label" data-edge="${esc(e.id)}" id="${prefix}-l-${esc(e.id)}" transform="translate(${x},${y})"><title>${esc(e.label)}</title><rect x="${-(text.length * 3.6 + 8)}" y="-11" width="${text.length * 7.2 + 16}" height="22" rx="11"/><text text-anchor="middle" dy="4">${esc(text)}</text></g>`;
     })
     .join("");
   const nodes = wt.nodes

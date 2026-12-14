@@ -13,20 +13,31 @@ npx github:albertnahas/codebase-walkthrough ./my-repo
 npx github:albertnahas/codebase-walkthrough ./my-repo/services/billing --video
 ```
 
-The page opens in your browser. Everything lands in `walkthroughs/<name>/`: the scene file, the page and, with `--video`, the film.
+The page opens in your browser. Everything lands in `walkthroughs/<name>/`: the scene file, the page and any films.
 
-- With [Claude Code](https://claude.com/claude-code) installed, Claude reads the code and writes the story. Without it you get a static draft from the folder layout (`--no-ai` forces that).
-- The video needs nothing else installed. On the first video it fetches what it needs once into `~/.cache`: the Kokoro voice (about 500 MB), a headless Chrome, and FFmpeg when your system has none.
+## Free, or written by AI
 
-## Three ways in
+Both modes give you the same page and the same video. They differ in who writes the story.
 
-A walkthrough holds several **tracks**, each a different way into the same code. The AI pass writes these three:
-
-| Track | For | Shape |
+| | **Free** (`--no-ai`) | **AI** (default when Claude Code is installed) |
 |---|---|---|
-| **The parts** | "What is all this?" | A tour of each part: what it does, where it lives, its entry point |
-| **Follow one item** | "How does it actually work?" | One piece of data followed from where it enters to where a person sees it, one hop per scene |
-| **Make a change** | "I need to ship something" | Run it locally, run the tests, and the first changes you are likely to make, with the files to touch |
+| Cost | Nothing | Your Claude Code usage. On API billing about $0.40 for a 60-file repo (Boarding City: 17 turns) |
+| Time | Under a second | 3 to 6 minutes |
+| Leaves your machine | Nothing | The code Claude reads, through your own Claude Code login |
+| Boxes | Folders and main files | The real runtime parts: services, jobs, databases, outside APIs |
+| Arrows | Real imports between parts | Calls and data flows, labelled |
+| Tracks | **The parts** (what each uses and what uses it), **Follow the code** (from the entry point, one import at a time), **Make a change** (the files that change most in git history, how to run it, CI) | **The parts**, **Follow one item** (one piece of data from where it enters to where someone sees it), **Make a change** (the likely first changes, with the files to touch) |
+| Narration | Facts in plain sentences: "flows.py defines propose and trace" | A story: what it is for, why it works this way, what to watch out for |
+
+Every code reference is checked against the source in both modes. The free mode is a good start for any repo and a fast way to get your bearings; the AI mode is the one to hand a new teammate. You can also run the free mode, then edit the scene file by hand.
+
+**Free mode, a folder of Boarding City, "Follow the code":**
+
+![Free mode: boxes from folders and files, arrows from imports, a path from the entry point](docs/free-mode.png)
+
+**AI mode, Boarding City, "Follow one item":**
+
+![AI mode: the runtime parts of the app, one build followed through them](docs/ai-mode.png)
 
 ## The page
 
@@ -36,6 +47,9 @@ A walkthrough holds several **tracks**, each a different way into the same code.
 - Click any box to see what it does, its key files, and every scene that talks about it.
 - Wide diagrams sit on top with the story below; on a phone the view zooms to the lit parts.
 - Links point at a scene: `page.html#tour/api`.
+- The film button (top right) shows the video of the current track. Opened with `walkthrough <folder>` or `walkthrough serve`, it makes the film right there and plays it when ready. Opened as a plain file, it plays a film already made next to it, or shows the one command that makes one.
+
+![The video button: make a narrated film of the current track from the page](docs/video-button.png)
 
 ## One folder, not the whole repo
 
@@ -54,16 +68,17 @@ walkthrough <folder> [-o <dir>] [--video] [--no-ai] [--no-open]
 walkthrough analyze <folder> [-o walkthrough.json] [--ai] [--model <name>]
 walkthrough verify  <walkthrough.json> [--repo <dir>] [--fix]
 walkthrough build   <walkthrough.json> [--repo <dir>] [-o page.html] [--open]
+walkthrough serve   <walkthrough.json> [--repo <dir>]
 walkthrough video   <walkthrough.json> [--repo <dir>] [--track <id>] [-o out.mp4] [--voice <id>|none] [--no-render]
 ```
 
-The first form does everything. The others are its steps, for when you edit the scene file by hand: change the narration, then rerun `build` or `video`. Install it once with `npm install -g github:albertnahas/codebase-walkthrough` to type `walkthrough` instead of the `npx` line.
+The first form does everything and keeps the page open from a local server until you press Ctrl+C. The others are its steps, for when you edit the scene file by hand: change the narration, then `serve` to see it and make films from the page. Install it once with `npm install -g github:albertnahas/codebase-walkthrough` to type `walkthrough` instead of the `npx` line.
 
 ## How it works
 
 1. **Scan.** Lists files with `git ls-files`, finds the parts (folders with a Dockerfile, package.json, pyproject.toml and so on), entry points, run commands, tests and CI. No network, no AI.
-2. **Draft.** Turns the scan into a first walkthrough that already passes the checks.
-3. **Write the story (optional).** `--ai` runs Claude Code headless inside the repo with read-only tools. It reads the code itself and returns the scene file.
+2. **Free mode.** Reads which file imports which (Python, JavaScript, TypeScript), what each file defines, and which files change most in git history, and turns that into the three free tracks.
+3. **AI mode (when Claude Code is installed).** Runs Claude Code headless inside the folder with read-only tools, starting from the free walkthrough. It reads the code itself and returns the scene file.
 4. **Check.** Every code reference carries an `anchor`, a short string that must appear in its lines. References that fail are dropped after the AI pass, and `verify` reports them when you edit by hand. `verify --fix` follows an anchor that moved.
 5. **Render.** The same scene file feeds the page and the video.
 
