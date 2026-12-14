@@ -11,9 +11,13 @@ const FORMAT = readFileSync(fileURLToPath(new URL("../docs/scene-format.md", imp
 
 function prompt(facts, draft) {
   const { tree, ...rest } = facts;
-  return `You are writing an onboarding walkthrough of the repository in the current directory, for an engineer who is about to own it.
+  return `You are writing an onboarding walkthrough of the code in the current directory, for an engineer who is about to own it.
 
-Read the code with your tools before writing. Every claim must be true of this code at this commit. Write in plain, friendly language a tired reader gets on the first read. Never use em dashes. Describe data shapes, never real user data, secrets, or the contents of test fixtures.
+${
+    facts.scope
+      ? `This is the ${facts.scope.folder} folder inside the ${facts.scope.repo} repository, not the whole repository. Walk through this folder: what it is for, its parts, how they connect, and how it talks to the rest of the repository. You may read files outside it for context, but every file path you write must be relative to this folder and inside it.\n\n`
+      : ""
+  }Read the code with your tools before writing. Every claim must be true of this code at this commit. Write in plain, friendly language a tired reader gets on the first read. Never use em dashes. Describe data shapes, never real user data, secrets, or the contents of test fixtures.
 
 Return ONLY one JSON object in this format (no prose, no code fence):
 

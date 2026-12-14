@@ -74,3 +74,17 @@ test("render draws every node and edge and marks highlighted lines", () => {
   assert.equal((html.match(/class="ln hl"/g) || []).length, 1);
   assert.ok(!html.includes("<x>"), "code is escaped");
 });
+
+test("a folder inside a repo is walked through on its own", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const repo = fixture();
+  writeFileSync(join(repo, "api", "routes.py"), Array.from({ length: 70 }, (_, i) => `x${i} = ${i}`).join("\n"));
+  execFileSync("git", ["init", "-q"], { cwd: repo });
+  execFileSync("git", ["add", "."], { cwd: repo });
+  const facts = scan(join(repo, "api"));
+  assert.deepEqual(facts.scope, { repo: facts.scope.repo, folder: "api" });
+  assert.deepEqual(facts.components.map((c) => c.dir).sort(), ["main.py", "routes.py"]);
+  const wt = draft(facts);
+  assert.match(wt.subtitle, /api folder/);
+  assert.deepEqual(verify(wt, join(repo, "api")).problems, []);
+});

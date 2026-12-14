@@ -3,8 +3,8 @@
 // AI pass both start from these facts.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, extname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, extname, join, relative } from "node:path";
 
 const LANG = {
   ".py": "Python", ".js": "JavaScript", ".mjs": "JavaScript", ".cjs": "JavaScript", ".jsx": "JavaScript",
@@ -95,15 +95,17 @@ function readme(repo, files) {
   return { file, text, lines: pa >= 0 ? [pa + 1, pb + 1] : null, commands };
 }
 
+const isEntry = (repo, f) =>
+  ENTRY_NAMES.includes(basename(f)) ||
+  (SOURCE.has(extname(f)) && readLines(repo, f).slice(0, 400).some((l) => ENTRY_MARKERS.some((m) => m.test(l))));
+
 function entryPoints(repo, files) {
   const named = files.filter((f) => ENTRY_NAMES.includes(basename(f)));
-  const marked = files.filter(
-    (f) => SOURCE.has(extname(f)) && !named.includes(f) && readLines(repo, f).slice(0, 400).some((l) => ENTRY_MARKERS.some((m) => m.test(l))),
-  );
+  const marked = files.filter((f) => !named.includes(f) && isEntry(repo, f));
   return [...named, ...marked].filter((f) => !NOT_COMPONENT.test(dirname(f)) || dirname(f) === ".");
 }
 
-function components(files) {
+function components(repo, files) {
   const dirs = new Set();
   for (const f of files) {
     const d = dirname(f);
@@ -119,8 +121,14 @@ function components(files) {
       if (parts.length < 2 || !code || NOT_COMPONENT.test(parts[0]) || parts[0].startsWith(".")) continue;
       top.set(parts[0], (top.get(parts[0]) || 0) + 1);
     }
-    const tops = [...top.keys()];
-    if (tops.length >= 2) list = tops;
+    // Also the main files at the top, which carry a single folder or small repo.
+    const mains = files.filter(
+      (f) => !f.includes("/") && SOURCE.has(extname(f)) && (isEntry(repo, f) || readLines(repo, f).length >= 60),
+    );
+    // Biggest first when there are too many to draw.
+    const size = (p) => (top.has(p) ? top.get(p) * 100 : readLines(repo, p).length);
+    const parts = [...top.keys(), ...mains].sort((a, b) => size(b) - size(a));
+    if (parts.length >= 2) list = parts.slice(0, 10);
   }
   return list.sort();
 }
@@ -167,8 +175,12 @@ export function scan(repo) {
         return null;
       }
     })() || basename(repo);
-  const comps = components(files).map((dir) => {
-    const own = files.filter((f) => f.startsWith(dir + "/"));
+  // A folder inside a larger repo is walked through on its own: paths stay
+  // relative to the folder, and the facts say where it sits.
+  const top = git(repo, ["rev-parse", "--show-toplevel"]);
+  const inside = top && realpathSync(top) !== realpathSync(repo) ? relative(realpathSync(top), realpathSync(repo)) : null;
+  const comps = components(repo, files).map((dir) => {
+    const own = files.filter((f) => f === dir || f.startsWith(dir + "/"));
     const entries = entryPoints(repo, own);
     const big = own
       .filter((f) => SOURCE.has(extname(f)) && !NOT_COMPONENT.test(f.slice(dir.length)))
@@ -188,6 +200,7 @@ export function scan(repo) {
   return {
     name,
     repo,
+    ...(inside && { scope: { repo: basename(top), folder: inside } }),
     commit: git(repo, ["rev-parse", "HEAD"]) || null,
     files: files.length,
     languages: dominant(files).slice(0, 5),

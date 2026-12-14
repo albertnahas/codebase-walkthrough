@@ -4,13 +4,19 @@
 // replaces it with a richer story when it is available.
 
 import { readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, extname, join } from "node:path";
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "part";
 const pretty = (dir) =>
   basename(dir)
+    .replace(/\.\w+$/, "")
     .replace(/[-_.]+/g, " ")
+    .trim()
     .replace(/\b\w/g, (c) => c.toUpperCase());
+
+// Where a part lives, in words: a folder, a single file, or the root.
+const where = (c) => (c.dir === "." ? "the repo root" : extname(c.dir) ? c.dir : c.dir + "/");
+const count = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 function firstLines(repo, file, max = 24) {
   let lines;
@@ -45,7 +51,7 @@ export function draft(facts) {
     col: i % cols,
     row: Math.floor(i / cols),
     files: [...c.entries, ...c.largest].filter((f, j, a) => a.indexOf(f) === j).slice(0, 4),
-    summary: `${c.files} files in ${c.dir === "." ? "the repo root" : c.dir + "/"}.`,
+    summary: extname(c.dir) ? `The file ${c.dir}.` : `${count(c.files, "file")} in ${where(c)}.`,
   }));
 
   const overviewCode = facts.readme?.lines
@@ -67,7 +73,9 @@ export function draft(facts) {
         id: nodes[i].id,
         title: nodes[i].label,
         narration:
-          `${nodes[i].label} lives in ${c.dir === "." ? "the repo root" : c.dir + "/"}: ${c.files} files, mostly ${c.languages[0] || "code"}.` +
+          (extname(c.dir)
+            ? `${nodes[i].label} lives in ${c.dir}, ${c.languages[0] || "code"}.`
+            : `${nodes[i].label} lives in ${where(c)}: ${count(c.files, "file")}, mostly ${c.languages[0] || "code"}.`) +
           (start ? ` A good first file to read is ${basename(start)}.` : ""),
         nodes: [nodes[i].id],
         edges: [],
@@ -124,7 +132,11 @@ export function draft(facts) {
   return {
     version: 1,
     title: pretty(facts.name),
-    subtitle: facts.readme?.text ? words(facts.readme.text, 18) : `${facts.files} files`,
+    subtitle: facts.readme?.text
+      ? words(facts.readme.text, 18)
+      : facts.scope
+        ? `The ${facts.scope.folder} folder of ${facts.scope.repo}`
+        : count(facts.files, "file"),
     repo: { name: facts.name, commit: facts.commit },
     nodes,
     edges: [],

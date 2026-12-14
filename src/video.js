@@ -2,14 +2,16 @@
 // video by seeking a paused GSAP timeline frame by frame, so every render is the
 // same). Writes a normal HyperFrames project you can open and edit, one scene
 // file per scene, then renders it. Narration comes from local text to speech
-// (Kokoro through `hyperframes tts`); the voice length sets each scene's length.
+// (Kokoro, see voice.js); the voice length sets each scene's length.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { snippets, snippetKey } from "./check.js";
 import { codeHTML, diagramSVG, esc, layout } from "./render.js";
+import { videoEnv } from "./deps.js";
+import { speak } from "./voice.js";
 
 const HF = ["-y", "hyperframes@0.10.43"];
 const W = 1920;
@@ -20,8 +22,9 @@ const COLORS = {
 };
 const asset = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), "utf8");
 
+let env = process.env;
 function npx(args, cwd) {
-  return execFileSync("npx", [...HF, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20 });
+  return execFileSync("npx", [...HF, ...args], { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20 });
 }
 
 // Every finding of `hyperframes check`, wherever it sits in the report.
@@ -42,31 +45,6 @@ function checkFindings(project) {
   };
   walk(JSON.parse(out));
   return found;
-}
-
-// Length of a PCM WAV file in seconds, from its header.
-function wavSeconds(file) {
-  const b = readFileSync(file);
-  let byteRate = 0;
-  for (let i = 12; i < b.length - 8; ) {
-    const id = b.toString("ascii", i, i + 4);
-    const size = b.readUInt32LE(i + 4);
-    if (id === "fmt ") byteRate = b.readUInt32LE(i + 16);
-    if (id === "data") return size / byteRate;
-    i += 8 + size + (size % 2);
-  }
-  throw new Error(`no audio data in ${file}`);
-}
-
-function speak(text, file, voice, cwd) {
-  const txt = file.replace(/\.wav$/, ".txt");
-  const key = `${voice}\n${text}`;
-  if (!(existsSync(file) && existsSync(txt) && readFileSync(txt, "utf8") === key)) {
-    writeFileSync(txt, key);
-    writeFileSync(txt + ".say", text);
-    npx(["tts", "--text-file", txt + ".say", "-o", file, "--voice", voice], cwd);
-  }
-  return wavSeconds(file);
 }
 
 // Narration split into caption lines of at most ~14 words, timed by word count.
@@ -211,6 +189,7 @@ for (const id in D.to.edge) {
 export async function renderVideo(wt, repo, { track: trackId, out, voice, project, render = true }) {
   const track = trackId ? wt.tracks.find((t) => t.id === trackId) : wt.tracks[0];
   if (!track) throw new Error(`no track "${trackId}"; tracks: ${wt.tracks.map((t) => t.id).join(", ")}`);
+  env = videoEnv();
   mkdirSync(join(project, "compositions"), { recursive: true });
   mkdirSync(join(project, "assets"), { recursive: true });
   const snips = snippets(wt, repo, { context: 2 });
@@ -224,7 +203,7 @@ export async function renderVideo(wt, repo, { track: trackId, out, voice, projec
     if (voice) {
       process.stdout.write(`  voice ${i + 1}/${beats.length}\r`);
       b.audio = `assets/${b.id}.wav`;
-      b.speech = speak(b.text, join(project, b.audio), voice, project);
+      b.speech = await speak(b.text, join(project, b.audio), voice);
     } else b.speech = words / 2.6;
     b.voiceAt = i === 0 ? 0.8 : 0.5;
     b.length = +(Math.max(b.scene?.duration || 0, b.voiceAt + b.speech + (i === 0 ? 1.2 : 0.9))).toFixed(2);
@@ -335,6 +314,6 @@ tl.fromTo("#${b.id}-panel", { opacity: 1 }, { opacity: 0, duration: 0.3 }, ${(b.
   for (const f of findings.filter((f) => f.severity === "error").slice(0, 5)) console.log(`  ✗ ${f.sourceFile || ""} ${f.selector || ""}: ${f.message}`);
   if (!render) return console.log(`video: preview with \`npx hyperframes preview\` in ${project}`);
   console.log("video: rendering (a few minutes)…");
-  execFileSync("npx", [...HF, "render", "-o", out, "--quiet"], { cwd: project, stdio: "inherit" });
+  execFileSync("npx", [...HF, "render", "-o", out, "--quiet"], { cwd: project, env, stdio: "inherit" });
   console.log(`wrote ${out}`);
 }
