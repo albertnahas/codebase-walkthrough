@@ -118,7 +118,8 @@ async function main() {
   // The one command: walkthrough <folder>.
   if (!commands.includes(cmd)) {
     const repo = resolve(cmd);
-    if (!existsSync(repo) || !statSync(repo).isDirectory()) die(`not a folder: ${repo}\n\n${HELP}`);
+    if (!existsSync(repo) || !statSync(repo).isDirectory())
+      die(`no folder at ${repo}\nusage: walkthrough <path to a repo or a folder in it>   (walkthrough --help for more)`);
     const args = parse(process.argv.slice(3));
     const dir = resolve(args.out || join("walkthroughs", basename(repo)));
     mkdirSync(dir, { recursive: true });
