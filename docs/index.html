@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Walkthrough</title>
+<style>
+/* Diagram and code styles shared by the page and the video. Colours come from
+   custom properties the host sets (see player.css and video.js). */
+
+.diagram { width: 100%; height: 100%; display: block; overflow: visible; font-family: var(--font-ui); }
+.diagram .node { cursor: pointer; outline: none; }
+.diagram .node-box { fill: var(--node-bg); stroke: var(--line-strong); stroke-width: 1.5; }
+.diagram .node-glow { fill: none; stroke: var(--accent); stroke-width: 5; opacity: 0; }
+.diagram .node-cap { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.diagram .kind-external .node-box { stroke-dasharray: 6 5; }
+.diagram .kind-store .node-box { rx: 18; }
+.diagram .node-label { fill: var(--ink); font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+.diagram .node-sub { fill: var(--muted); font-size: 13.5px; font-family: var(--font-mono); }
+.diagram .edge-base { fill: none; stroke: var(--line-strong); stroke-width: 1.6; }
+.diagram .edge-lit { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.diagram .edge-flow { fill: none; stroke: var(--accent-ink); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0.004 0.06; opacity: 0; }
+.diagram .arrow { fill: var(--line-strong); }
+.diagram .arrow-lit { fill: var(--accent); }
+.diagram .edge-label rect { fill: var(--surface); stroke: var(--line); }
+.diagram .edge-label text { fill: var(--muted); font-size: 12.5px; font-family: var(--font-mono); }
+
+/* A scene that lights something dims everything else. */
+.diagram.focus .node:not(.lit) { opacity: 0.42; }
+.diagram.focus .edge:not(.lit) .edge-base,
+.diagram.focus .edge-label:not(.lit) { opacity: 0.3; }
+.diagram .node.lit .node-glow { opacity: 0.35; }
+.diagram .node.lit .node-box { fill: var(--accent-soft); stroke: var(--accent); }
+.diagram .edge.lit .edge-lit { stroke-dashoffset: 0; opacity: 1; }
+.diagram .edge.lit .edge-flow { opacity: 0.9; }
+.diagram .edge-label.lit rect { stroke: var(--accent); }
+.diagram .edge-label.lit text { fill: var(--ink); }
+
+.code { margin: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--code-bg); overflow: hidden; }
+.code figcaption { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.code .path { color: var(--ink); overflow-wrap: anywhere; }
+.code .range { flex: none; font-variant-numeric: tabular-nums; }
+.code-label { padding: 8px 14px 0; font-size: 13px; color: var(--accent-ink); font-weight: 600; }
+.code pre { margin: 0; padding: 8px 0 10px; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; overflow: auto; }
+.code .ln { display: flex; padding: 0 14px 0 0; border-left: 3px solid transparent; }
+.code .ln.hl { background: var(--hl-bg); border-left-color: var(--accent); }
+.code .no { flex: none; width: 3.4em; padding-right: 1em; text-align: right; color: var(--faint); user-select: none; font-variant-numeric: tabular-nums; }
+.code .tx { white-space: pre; color: var(--code-ink); }
+.code .ln:not(.hl) .tx { opacity: 0.62; }
+.t-k { color: var(--tok-k); }
+.t-s { color: var(--tok-s); }
+.t-c { color: var(--tok-c); font-style: italic; }
+.t-n { color: var(--tok-n); }
+.t-f { color: var(--tok-f); }
+
+:root {
+  --font-ui: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  --bg: #f5f6f8; --surface: #ffffff; --node-bg: #ffffff; --ink: #12161c; --muted: #5b6573; --faint: #9aa4b1;
+  --line: #e1e5ea; --line-strong: #b9c1cb; --accent: #0d9488; --accent-ink: #0f766e; --accent-soft: #e3f4f2;
+  --hl-bg: rgba(13, 148, 136, 0.09); --code-bg: #f8fafb; --code-ink: #1f2933;
+  --tok-k: #8b3fd1; --tok-s: #0f7b3e; --tok-c: #8a94a1; --tok-n: #b4530a; --tok-f: #1d5fd6;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(16, 24, 40, 0.06);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0b0f14; --surface: #121821; --node-bg: #141b25; --ink: #e7ecf2; --muted: #8b97a7; --faint: #556273;
+  --line: #222d3a; --line-strong: #3a4757; --accent: #2dd4bf; --accent-ink: #5eead4; --accent-soft: #0f2e2d;
+  --hl-bg: rgba(45, 212, 191, 0.10); --code-bg: #0e141c; --code-ink: #d5dde6;
+  --tok-k: #c792ea; --tok-s: #a5d6a7; --tok-c: #6b7889; --tok-n: #f5b971; --tok-f: #82aaff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-ui); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+header { display: flex; align-items: center; gap: 20px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.brand { min-width: 0; flex: 1; }
+.brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.brand p { margin: 1px 0 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tracks { display: flex; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; scrollbar-width: none; }
+.tracks button { border: 0; background: none; padding: 7px 14px; border-radius: 9px; font-size: 13.5px; font-weight: 550; color: var(--muted); white-space: nowrap; transition: background 0.2s, color 0.2s; }
+.tracks button:hover { color: var(--ink); }
+.tracks button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.icon-btn { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; }
+.icon-btn:hover { border-color: var(--line-strong); }
+.icon-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 20px; padding: 20px 24px; }
+.stage { position: relative; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; }
+.stage-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: var(--muted); font-size: 12.5px; }
+.stage-head b { color: var(--ink); font-weight: 600; }
+.diagram-wrap { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 4px; }
+
+.card { position: absolute; z-index: 2; width: min(340px, calc(100% - 32px)); right: 16px; top: 16px; max-height: calc(100% - 32px); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow); padding: 16px 18px; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity 0.2s, transform 0.2s; }
+.card.open { opacity: 1; transform: none; pointer-events: auto; }
+.card h3 { margin: 0 28px 4px 0; font-size: 16px; }
+.card .sub { color: var(--muted); font: 12.5px var(--font-mono); }
+.card p { margin: 10px 0; font-size: 14px; }
+.card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.card .files li { font: 12.5px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.card .scenes { margin-top: 12px; }
+.card .scenes button { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 7px 10px; font-size: 13px; }
+.card .scenes button:hover { border-color: var(--accent); }
+.card .scenes span { color: var(--muted); }
+.card .close { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: 0; background: none; border-radius: 8px; color: var(--muted); font-size: 18px; }
+.card h4 { margin: 14px 0 6px; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+.panel { min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow: auto; padding-right: 4px; scrollbar-gutter: stable; }
+.step { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; }
+.step .pill { flex: none; white-space: nowrap; color: var(--accent-ink); background: var(--accent-soft); padding: 3px 9px; border-radius: 99px; font-variant-numeric: tabular-nums; }
+.panel h2 { margin: -4px 0 0; font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+.narration { margin: 0; font-size: 16.5px; line-height: 1.6; color: var(--ink); text-wrap: pretty; max-width: 62ch; }
+.panel > * { min-width: 0; }
+.story { display: flex; flex-direction: column; gap: 14px; }
+.codes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.codes .code pre { max-height: 340px; }
+.fade-in { animation: fadeUp 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.fade-in.d1 { animation-delay: 0.06s; } .fade-in.d2 { animation-delay: 0.12s; } .fade-in.d3 { animation-delay: 0.18s; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+footer { display: flex; align-items: center; gap: 14px; padding: 12px 24px 16px; }
+.nav-btn { height: 40px; padding: 0 16px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+.nav-btn:hover:not(:disabled) { border-color: var(--line-strong); }
+.nav-btn:disabled { opacity: 0.4; cursor: default; }
+.nav-btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.nav-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.progress { flex: 1; display: flex; gap: 4px; align-items: center; height: 40px; }
+.progress button { flex: 1; height: 22px; border: 0; background: none; padding: 0; position: relative; }
+.progress button::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 4px; background: var(--line); }
+.progress button i { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 4px; background: var(--accent); width: 0; }
+.progress button.done i { width: 100%; }
+.progress button:hover::before { background: var(--line-strong); }
+.keys { color: var(--faint); font-size: 12px; white-space: nowrap; }
+.keys kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; color: var(--muted); }
+
+/* Wide diagrams: diagram on top, story and code side by side below. */
+@media (min-width: 901px) {
+  body[data-layout="wide"] main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(280px, 1.3fr) minmax(0, 1fr); }
+  body[data-layout="wide"] .panel { display: grid; grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.2fr); align-items: start; gap: 28px; }
+  body[data-layout="wide"] .panel h2 { font-size: 24px; }
+  body[data-layout="wide"] .codes .code pre { max-height: none; }
+  body[data-layout="wide"] .codes { max-height: 100%; }
+}
+@media (max-width: 900px) {
+  body { height: auto; min-height: 100%; }
+  header { flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px; position: sticky; top: 0; z-index: 3; }
+  .brand { flex: 1 1 calc(100% - 50px); }
+  .tracks { order: 3; flex: 1 1 100%; }
+  main { display: flex; flex-direction: column; padding: 12px 14px; gap: 14px; }
+  .stage { height: min(44vh, 380px); min-height: 250px; padding: 10px; }
+  .panel { overflow: visible; padding: 0; }
+  .panel h2 { font-size: 22px; }
+  .narration { font-size: 16px; }
+  .codes .code pre { max-height: 260px; font-size: 12px; }
+  .card { left: 10px; right: 10px; top: 10px; width: auto; max-height: calc(100% - 20px); }
+  footer { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); gap: 10px; }
+  .nav-btn .label, .keys { display: none; }
+  .nav-btn { padding: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+.diagram .edge.lit .edge-flow { animation: flow 1.6s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -0.064; } }
+/* Scene changes ease on the page; the video drives the same properties from its timeline. */
+.diagram .node { transition: opacity 0.5s ease; }
+.diagram .node-box { transition: fill 0.4s ease, stroke 0.4s ease; }
+.diagram .node-glow { transition: opacity 0.45s ease; }
+.diagram .edge-base, .diagram .edge-label { transition: opacity 0.5s ease; }
+.diagram .edge-lit { transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s ease; }
+
+.video-panel { position: fixed; z-index: 5; top: 64px; right: 24px; width: min(460px, calc(100vw - 28px)); max-height: calc(100vh - 90px); overflow: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 18px 18px; display: grid; gap: 12px; opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity 0.2s, transform 0.2s; }
+.video-panel.open { opacity: 1; transform: none; pointer-events: auto; }
+.video-head { display: flex; align-items: baseline; gap: 10px; padding-right: 28px; }
+.video-head span { color: var(--muted); font-size: 13px; }
+.video-panel .close { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: 0; background: none; border-radius: 8px; color: var(--muted); font-size: 18px; }
+.video-panel video { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 16 / 9; }
+.video-panel p { margin: 0; font-size: 14px; }
+.video-panel .muted { color: var(--muted); }
+.video-panel .small { font-size: 12.5px; }
+.video-panel .error { color: #d4513b; font-size: 14px; }
+.video-panel .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; }
+.video-panel a { color: var(--accent-ink); }
+.video-panel .link { border: 0; background: none; color: var(--muted); font-size: 13.5px; text-decoration: underline; padding: 0; }
+.video-panel .nav-btn { justify-self: start; }
+.cmd { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--code-bg); border: 1px solid var(--line); font: 12.5px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.progress-line { display: flex; align-items: center; gap: 10px; font: 13px var(--font-mono); color: var(--ink); }
+.spinner { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 900px) { .video-panel { top: auto; bottom: 74px; right: 14px; left: 14px; width: auto; } }
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1 id="title"></h1><p id="subtitle"></p></div>
+  <nav class="tracks" id="tracks" role="tablist" aria-label="Ways through the code"></nav>
+  <button class="icon-btn" id="video-btn" aria-label="Video of this track" title="Video of this track" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3"/></svg></button>
+  <button class="icon-btn" id="theme" aria-label="Switch light or dark (T)" title="Light or dark (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+</header>
+<aside class="video-panel" id="video-panel" aria-live="polite"></aside>
+<main>
+  <section class="stage" aria-label="Architecture">
+    <div class="stage-head"><b id="stage-track"></b><span id="stage-hint"></span></div>
+    <div class="diagram-wrap" id="diagram"></div>
+    <aside class="card" id="card" aria-live="polite"></aside>
+  </section>
+  <section class="panel" id="panel" aria-live="polite"></section>
+</main>
+<footer>
+  <button class="nav-btn" id="prev" aria-label="Previous (left arrow)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="label">Back</span></button>
+  <button class="nav-btn" id="play" aria-label="Play"></button>
+  <div class="progress" id="progress"></div>
+  <span class="keys"><kbd>←</kbd> <kbd>→</kbd> step · <kbd>space</kbd> play · <kbd>1</kbd>-<kbd>3</kbd> track</span>
+  <button class="nav-btn primary" id="next" aria-label="Next (right arrow)"><span class="label">Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+</footer>
+<script type="application/json" id="walkthrough-data">{"wt":{"version":1,"title":"Boarding City","subtitle":"Turns a public JavaScript or TypeScript repo into a 3D city, then walks you through real user actions in the code.","repo":{"name":"boarding-city","commit":"ee759ae92852031180adba2a21adc1f95f770d99","path":"../../boarding-city"},"nodes":[{"id":"site","label":"Web page","sub":"static HTML + JS","kind":"client","col":0,"row":1,"files":["site/index.html","boarding_city/assets/template.html"],"summary":"The landing page lists built cities, asks for an estimate, starts a build and polls its progress. The city itself is one self-contained page with three.js."},{"id":"api","label":"API","sub":"FastAPI on Vercel","kind":"service","col":1,"row":1,"files":["api/index.py","vercel.json"],"summary":"Five routes: estimate, build, job progress, recent cities and city pages. It checks input, rate limits and the budget, then hands the work to the worker."},{"id":"worker","label":"Build worker","sub":"background job","kind":"job","col":2,"row":1,"files":["boarding_city/cloud/worker.py","boarding_city/cloud/stages.py","boarding_city/cloud/jobs.py"],"summary":"Runs a build stage by stage after the 202 is sent. Each stage saves its output, so a build that gets cut off resumes from the first unfinished stage."},{"id":"engine","label":"Analysis engine","sub":"Python","kind":"service","col":3,"row":1,"files":["boarding_city/extract.py","boarding_city/graph.py","boarding_city/flows.py","boarding_city/city.py","boarding_city/reach.py","boarding_city/layers.py"],"summary":"Reads source with regexes into files, functions and imports, builds a call graph, asks the AI to propose and trace user flows, then checks every step against the code."},{"id":"render","label":"City renderer","sub":"site.py + inject_*","kind":"service","col":4,"row":1,"files":["boarding_city/site.py","boarding_city/inject_nav.py","boarding_city/inject_fog.py","boarding_city/inject_learn.py"],"summary":"Inlines the city data into one HTML template and layers on features (fog, navigation, search, learning, health, stats). It also sets a strict Content-Security-Policy."},{"id":"blob","label":"Blob storage","sub":"Vercel Blob","kind":"store","col":2,"row":0,"files":["boarding_city/cloud/store.py"],"summary":"The only storage. Everything is written once: job state snapshots, stage outputs, leases, spend markers, rate-limit markers and finished cities."},{"id":"github","label":"GitHub","sub":"tarball + API","kind":"external","col":4,"row":0,"files":["boarding_city/repo.py"],"summary":"Source of the public repository being mapped. Only github.com is allowed, and archive size and file count are capped."},{"id":"openai","label":"OpenAI","sub":"Responses API","kind":"external","col":4,"row":2,"files":["boarding_city/llm.py","boarding_city/config.py"],"summary":"Names districts, proposes user actions, traces each one through functions and writes the newspaper. Every call returns structured JSON and its cost is logged."},{"id":"cli","label":"CLI","sub":"python -m boarding_city","kind":"client","col":2,"row":2,"files":["boarding_city/__main__.py"],"summary":"The local way to build a city with no size or cost cap, caching every step on disk under .cache. It writes the result into site/\u003ckey>/."}],"edges":[{"id":"site-api","from":"site","to":"api","label":"/api/*"},{"id":"api-worker","from":"api","to":"worker","label":"wait_until"},{"id":"api-blob","from":"api","to":"blob","label":"state, limits"},{"id":"worker-blob","from":"worker","to":"blob","label":"stage output"},{"id":"worker-engine","from":"worker","to":"engine","label":"run stages"},{"id":"engine-github","from":"engine","to":"github","label":"fetch source"},{"id":"engine-openai","from":"engine","to":"openai","label":"AI calls"},{"id":"engine-render","from":"engine","to":"render","label":"city data"},{"id":"api-render","from":"api","to":"render","label":"serve city"},{"id":"cli-engine","from":"cli","to":"engine","label":"build"}],"tracks":[{"id":"tour","title":"The parts","summary":"Boarding City maps a JavaScript or TypeScript repo as a 3D city. Here are the parts, left to right.","scenes":[{"id":"overview","title":"What it does","narration":"You give it a public JS or TS repo. It makes a 3D city: files are buildings, folders are districts. Then it traces real user actions, like drawing a rectangle, through the code, step by step.","nodes":["site","engine","render"],"edges":[],"code":[{"file":"README.md","lines":[5,5],"anchor":"Boarding City turns a JavaScript/TypeScript repository","label":"The README pitch"}]},{"id":"site","title":"The web page","narration":"The front page is plain static HTML. It lists built cities, asks the API for an estimate, starts a build, then polls for progress. There is no framework and no build step.","nodes":["site"],"edges":["site-api"],"code":[{"file":"site/index.html","lines":[192,196],"anchor":"async function api","label":"One helper for every API call"}]},{"id":"api","title":"The API","narration":"One FastAPI app serves every /api route. The estimate route sizes the repo and prices the build. It does not run the build. Vercel rewrites all /api paths to this one file.","nodes":["api"],"edges":["site-api","api-blob"],"code":[{"file":"api/index.py","lines":[44,62],"anchor":"@app.post(\"/api/estimate\")","label":"Estimate route"}]},{"id":"worker","title":"The build worker","narration":"A build runs in the background of the request that started it. The worker walks the job's stages in order, saves each result, and stops if a newer run has taken over the job.","nodes":["worker","blob"],"edges":["api-worker","worker-blob"],"code":[{"file":"boarding_city/cloud/worker.py","lines":[20,34],"anchor":"def run(job","label":"The stage loop"}]},{"id":"engine","title":"The analysis engine","narration":"This is the core. It reads source with regexes, builds a call graph, asks the AI for user actions and traces them, then keeps only steps that point at real functions.","nodes":["engine","github","openai"],"edges":["worker-engine","engine-github","engine-openai"],"code":[{"file":"boarding_city/__main__.py","lines":[39,48],"anchor":"S = step(work, \"structure\"","label":"The pipeline, in order"}]},{"id":"render","title":"The city renderer","narration":"The finished data is stuffed into one HTML template. Then a chain of injectors adds fog of war, navigation, search, learning and health layers. A strict content policy blocks any script from the mapped repo.","nodes":["render"],"edges":["engine-render","api-render"],"code":[{"file":"boarding_city/site.py","lines":[8,18],"anchor":"def page","label":"Template plus injectors"}]},{"id":"storage","title":"Storage and limits","narration":"Blob storage is the only database. Files are never overwritten. Counters are folders of small marker files, so concurrent builds cannot race. Rate limits and the daily spend cap are built this way.","nodes":["blob"],"edges":["api-blob","worker-blob"],"code":[{"file":"boarding_city/cloud/jobs.py","lines":[1,12],"anchor":"Blob layout","label":"The storage map"}]},{"id":"cli","title":"The command line","narration":"The CLI runs the same pipeline on your machine with no size or cost cap. Each step's output is cached by commit, so running the same build twice costs nothing the second time.","nodes":["cli","engine"],"edges":["cli-engine"],"code":[{"file":"boarding_city/__main__.py","lines":[15,24],"anchor":"def step(","label":"Cache each step on disk"}]}]},{"id":"journey","title":"Follow one item","summary":"One build of one repo, from typing its name to opening its city.","scenes":[{"id":"j-estimate","title":"1. Ask for an estimate","narration":"You type owner/name. The page posts it to the estimate route. The API limits estimates per hour, pins the repo to a commit, counts files and returns a price range and a time range.","nodes":["site","api","github"],"edges":["site-api"],"code":[{"file":"api/index.py","lines":[44,56],"anchor":"jobs.take(\"estimate\"","label":"Rate limit, resolve, count"}]},{"id":"j-build","title":"2. Start the build","narration":"The build route re-checks size, reserves the estimated cost against today's budget, writes the first job state and claims run zero. Then it sends 202 and the work continues in the background.","nodes":["api","blob","worker"],"edges":["api-blob","api-worker"],"code":[{"file":"api/index.py","lines":[86,95],"anchor":"jobs.reserve(job, usd)","label":"Reserve, save, lease, run"}]},{"id":"j-lease","title":"3. One runner at a time","narration":"A lease is a file that can only be created once. Whoever creates it is the job's only runner. That is how two polls cannot both resume the same build.","nodes":["worker","blob"],"edges":["worker-blob"],"code":[{"file":"boarding_city/cloud/jobs.py","lines":[111,114],"anchor":"def lease","label":"Create-only lease"},{"file":"boarding_city/cloud/store.py","lines":[14,22],"anchor":"def create(path","label":"Write only if absent"}]},{"id":"j-fetch","title":"4. Fetch and map the source","narration":"The fetch stage downloads the commit's tarball from GitHub and lists JS and TS files. The structure stage turns them into files, functions and imports, and posts a first skyline snapshot.","nodes":["worker","engine","github"],"edges":["worker-engine","engine-github"],"code":[{"file":"boarding_city/cloud/stages.py","lines":[111,129],"anchor":"def s_fetch","label":"Fetch then structure"}]},{"id":"j-flows","title":"5. Trace the user actions","narration":"The AI proposes user actions, one stage per action. Each trace picks functions from a listing, so a made up function can be dropped. Tracing stops before the per build dollar cap.","nodes":["engine","openai"],"edges":["engine-openai"],"code":[{"file":"boarding_city/cloud/stages.py","lines":[104,108],"anchor":"def over_cap","label":"The cost cap check"},{"file":"boarding_city/flows.py","lines":[113,118],"anchor":"def verify","label":"Keep only real functions"}]},{"id":"j-finish","title":"6. Finish and publish","narration":"When the last stage is done, the worker assembles the city and stores its data and a small metadata file under the cache key. The job is then marked done.","nodes":["worker","blob"],"edges":["worker-blob"],"code":[{"file":"boarding_city/cloud/stages.py","lines":[290,301],"anchor":"def finish","label":"Publish the city"}]},{"id":"j-open","title":"7. See the city","narration":"The page polls the job, then opens the city through the city route. It renders from stored data with the current front end, so old cities get new fixes and a strict content policy.","nodes":["site","api","render"],"edges":["site-api","api-render"],"code":[{"file":"api/index.py","lines":[142,148],"anchor":"@app.get(\"/api/city\")","label":"Serve a city on this origin"}]}]},{"id":"changes","title":"Make a change","summary":"The most likely first changes, and the exact files to touch.","scenes":[{"id":"c-run","title":"Run it locally","narration":"Install the requirements, copy the env example and add an OpenAI key, then build a repo from the command line. Open site/index.html or serve the site folder to see the result.","nodes":["cli"],"edges":[],"code":[{"file":"README.md","lines":[46,49],"anchor":"pip install -r requirements.txt","label":"Commands from the README"},{"file":".env.example","lines":[1,2],"anchor":"OPENAI_API_KEY=","label":"The one required key"}]},{"id":"c-tests","title":"Run the tests","narration":"There are no unit tests. The only check is a browser smoke test that opens every city in site/repos.json and plays a walkthrough. Install playwright once, then run it with node.","nodes":["site","render"],"edges":[],"code":[{"file":"scripts/smoke.cjs","lines":[1,5],"anchor":"Smoke test","label":"How to run the smoke test"}]},{"id":"c-feature","title":"Add a city layer","narration":"New page features are injectors. Write an inject_something.py that edits the template HTML, then add it to the chain in site.page. Mirror inject_census.py, the smallest one.","nodes":["render"],"edges":[],"code":[{"file":"boarding_city/site.py","lines":[8,18],"anchor":"h = inject_census.inject(","label":"Add yours to this chain"}]},{"id":"c-limits","title":"Change limits and cost","narration":"Per build cap, daily cap, builds per hour and max files are environment settings with defaults in jobs.py. Change the defaults there, and the matching keys in .env.example.","nodes":["api","worker"],"edges":[],"code":[{"file":"boarding_city/cloud/jobs.py","lines":[17,22],"anchor":"BUILD_CAP =","label":"Limits and their defaults"}]},{"id":"c-models","title":"Switch AI models","narration":"Models and reasoning effort come from env vars with defaults in config.py. Prices for the cost report live in the same file, so add a price when you add a model.","nodes":["openai"],"edges":[],"code":[{"file":"boarding_city/config.py","lines":[20,23],"anchor":"MODELS = {","label":"Default models"}]},{"id":"c-parse","title":"Improve code detection","narration":"Functions and imports are found by regexes, not a real parser. To catch a missed declaration style, edit the patterns at the top of extract.py, then rebuild a repo to compare.","nodes":["engine"],"edges":[],"code":[{"file":"boarding_city/extract.py","lines":[5,14],"anchor":"TOP = re.compile","label":"Declaration patterns"}]}]}]},"snippets":{"README.md:5-5":{"start":2,"lines":["","**Show your repository skyline.**","","Boarding City turns a JavaScript/TypeScript repository into a 3D city you can explore. Files are buildings, functions are floors, folders are districts. Then it walks you through real user actions, like \"draw a rectangle\" or \"create a table\", step by step through the code.","","**Try it:** https://boarding-city.vercel.app (paste any public GitHub repo, or open the Excalidraw and Supabase cities).",""]},"site/index.html:192-196":{"start":189,"lines":["$(\"sheetX\").onclick=()=>{sheet.hidden=true;focusCity()};","sheet.addEventListener(\"keydown\",e=>{e.stopPropagation();if(e.key===\"Escape\"){sheet.hidden=true;focusCity()}});","sheet.addEventListener(\"input\",e=>{if(e.target.id!==\"fCache\"){$(\"fBuild\").hidden=true;est.hidden=true;lastEst=null}});","async function api(path,body){const r=await fetch(path,body?{method:\"POST\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify(body)}:{});","  let j={};try{j=await r.json()}catch{}if(!r.ok)throw new Error(j.error||`The server answered ${r.status}. Try again in a moment.`);return [r.status,j]}","sheet.onsubmit=async e=>{e.preventDefault();const b=$(\"fEstimate\");b.disabled=true;b.textContent=\"Estimating…\";est.hidden=false;est.innerHTML=\"Counting the source files…\";","  try{const [,j]=await api(\"/api/estimate\",{repo:$(\"fRepo\").value,params:params()});lastEst=j;","    const mins=j.minutes[0]===j.minutes[1]?`~${j.minutes[0]}`:`${j.minutes[0]}–${j.minutes[1]}`;","    est.innerHTML=j.cached?`\u003cb>Already built\u003c/b>\u003cspan>${esc(j.repo)} @ ${j.sha.slice(0,7)} with these settings opens instantly, for free.\u003c/span>`","      :j.too_big?`\u003cb class=\"warn\">Too big for an on-demand build\u003c/b>\u003cspan>${esc(j.message)}\u003c/span>`","      :!j.builds?`\u003cb class=\"warn\">Live builds need the server's AI key, which isn't set up here yet\u003c/b>\u003cspan>${esc(j.repo)} @ ${j.sha.slice(0,7)} · ${j.files.toLocaleString(\"en\")} source files. Build it on your machine instead (about $${j.usd[0].toFixed(2)}–${j.usd[1].toFixed(2)} of OpenAI):\u003c/span>\u003ccode style=\"font:12px var(--mono);user-select:all\">python -m boarding_city build ${esc(j.repo)}@${j.sha.slice(0,7)}\u003c/code>`"]},"api/index.py:44-62":{"start":41,"lines":["    return store.get_json(path) if store.url_of(path) else None","","","@app.post(\"/api/estimate\")","async def estimate(request: Request):","    try:","        b = await body(request)","        owner, name, ref = jobs.parse_repo(b.get(\"repo\"))","        params = jobs.parse_params(b.get(\"params\"))","        jobs.take(\"estimate\", visitor(request), jobs.ESTIMATES, \"That's a lot of estimates in one hour. Try again in a bit.\")","        sha = resolve(owner, name, ref)","        hit = cached(jobs.cache_key(owner, name, sha, params))","        files, lines, complete, ui = gitrepo.count(owner, name, sha)","        minutes, usd = jobs.estimate(files, lines, params, library=complete and not ui)","        capped, usd = usd[1] > jobs.BUILD_CAP, [min(u, jobs.BUILD_CAP) for u in usd]","        too_big = not complete or files > params[\"max_files\"]","        return {\"repo\": f\"{owner}/{name}\", \"sha\": sha, \"files\": files, \"lines\": lines, \"complete\": complete, \"too_big\": too_big, \"library\": complete and not ui,","                \"max_files\": params[\"max_files\"], \"builds\": bool(os.environ.get(\"OPENAI_API_KEY\")), \"minutes\": minutes, \"usd\": usd, \"cap\": jobs.BUILD_CAP, \"capped\": capped, \"params\": params, \"cached\": hit,","                \"message\": None if not too_big else (f\"This repository has {files:,} source files; on-demand builds take up to {params['max_files']:,}.\"","                            if complete else \"This repository is too large to scan here.\") + \" Use the command-line tool for big repositories.\"}","    except jobs.Refused as e:","        return refuse(e)","","","@app.post(\"/api/build\")"]},"boarding_city/cloud/worker.py:20-34":{"start":17,"lines":["    return st[\"status\"] in (\"queued\", \"running\") and time.time() - st[\"updated\"] > STALE","","","def run(job, n=0):","    \"\"\"Run (or resume) a job as its n-th runner, which must hold lease n. It stops if a newer run takes over.\"\"\"","    st = jobs.state(job)","    stage = None","    try:","        while st[\"status\"] not in (\"done\", \"error\"):","            if jobs.leased(job) != n:","                return  # a newer run owns the job now","            stage = next_stage(st)","            if stage is None:","                stages.finish(st)","                return","            for attempt in range(1, TRIES + 1):","                try:","                    st, _ = stages.run(st, stage)","                    break","                except jobs.Refused:","                    raise"]},"boarding_city/__main__.py:39-48":{"start":36,"lines":["    paths = gitrepo.source_files(src)","    if not paths:","        raise SystemExit(\"no JS/TS source files found (Boarding City maps JavaScript and TypeScript repos)\")","    S = step(work, \"structure\", lambda: extract.callgraph(src, extract.run(src, paths)))","    dist = Districts([f[\"path\"] for f in S])","    G = step(work, \"graph\", lambda: graph.build(src, S))","    api = graph.api_entries(src, S, G)  # a library: walk its exported API instead of UI actions","    if api:","        print(f\"  library: no UI entry points; tracing calls to its {len(api)} exported functions\")","    proposed = step(work, \"proposed\", lambda: fl.propose(work, repo, S, n_flows, api))","    raw = step(work, \"traces\", lambda: fl.trace_all(work, src, S, repo, proposed))","    flows, report = step(work, \"flows\", lambda: fl.verify(src, S, raw))","    print(f\"  verified: {report['steps_verified']}/{report['steps_total']} steps are real functions; {report['flows_kept']}/{report['flows_total']} flows kept\")","    sel, home = city.select(S, flows, dist)","    targets = [e[\"src\"][\"path\"] for e in sel if \"src\" in e and not e.get(\"nosnip\")]","    desc = step(work, \"describe\", lambda: fl.describe(work, repo, S, dist, targets))"]},"boarding_city/site.py:8-18":{"start":5,"lines":["TEXTURES = [\"d0.jpg\", \"d1.jpg\", \"d2.jpg\", \"d3.jpg\"]","","","def page(data, fog=True):","    \"\"\"The city page for one city.json: the template with the data inlined, plus fog of war (optional), navigation, search, the learning layer and the health layer.\"\"\"","    # \"\u003c/\" is escaped so code snippets in the data can never close the page's \u003cscript>","    blob = json.dumps(data, separators=(\",\", \":\")).replace(\"\u003c/\", \"\u003c\\\\/\")","    h = (config.ASSETS / \"template.html\").read_text().replace(\"__DATA__\", blob)","    # fog of war (optional) -> navigation -> search -> learning layer -> health -> city stats","    h = inject_census.inject(inject_health.inject(inject_learn.inject(inject_search.inject(inject_nav.inject(inject_fog.inject(h) if fog else h)))))","    # the page may only run its own scripts: names and snippets from the mapped repo can never execute, even if some","    # path is rendered unescaped (no inline handlers, javascript: URLs or injected scripts)","    return h.replace('\u003cmeta charset=\"utf-8\">', f'\u003cmeta charset=\"utf-8\">\u003cmeta http-equiv=\"Content-Security-Policy\" content=\"{csp(h)}\">', 1)","","","def csp(h):","    \"\"\"Content-Security-Policy for a city page: its inline scripts by hash, three.js from the CDN, nothing else runs.\"\"\""]},"boarding_city/cloud/jobs.py:1-12":{"start":1,"lines":["\"\"\"Web-builder bookkeeping: request validation, cache keys, job state, the daily spend cap and per-visitor rate limits.","","Blob layout (all write-once):","  jobs/\u003cid>/state/\u003cseq>.json     job state snapshots; the newest one is the current state","  jobs/\u003cid>/art/\u003cstage>.json     each stage's output (a re-delivered stage finds it and skips the work)","  jobs/\u003cid>/snap/\u003cseq>.html      the city as built so far","  cities/\u003ckey>.html|.json        finished cities and their metadata, key = owner__name__sha12__paramshash","  jobs/\u003cid>/lease/\u003cn>            run n of the job (create-only: whoever creates it is the job's only runner)","  spend/\u003cday>/\u003cjob>/\u003cns>-\u003cmicrodollars>   spend markers; a job's newest marker is its cost (or its reservation)","  rl/\u003ckind>/\u003cvisitor>/\u003cepoch>-\u003crand>      one marker per build or estimate, for the hourly limits","\"\"\"","import hashlib, ipaddress, json, os, re, secrets, time","from datetime import datetime, timezone","from .. import config, repo as gitrepo","from . import store"]},"boarding_city/__main__.py:15-24":{"start":12,"lines":["from .llm import LLMError, spent","","","def step(work, name, fn):","    p = work / f\"{name}.json\"","    if p.exists():","        return json.loads(p.read_text())","    t = time.time()","    out = fn()","    p.write_text(json.dumps(out))","    print(f\"  {name:10s} {time.time() - t:5.1f}s  (spent so far ${spent(work):.3f})\")","    return out","","","def build(spec, n_flows, key, out):","    try:"]},"api/index.py:44-56":{"start":41,"lines":["    return store.get_json(path) if store.url_of(path) else None","","","@app.post(\"/api/estimate\")","async def estimate(request: Request):","    try:","        b = await body(request)","        owner, name, ref = jobs.parse_repo(b.get(\"repo\"))","        params = jobs.parse_params(b.get(\"params\"))","        jobs.take(\"estimate\", visitor(request), jobs.ESTIMATES, \"That's a lot of estimates in one hour. Try again in a bit.\")","        sha = resolve(owner, name, ref)","        hit = cached(jobs.cache_key(owner, name, sha, params))","        files, lines, complete, ui = gitrepo.count(owner, name, sha)","        minutes, usd = jobs.estimate(files, lines, params, library=complete and not ui)","        capped, usd = usd[1] > jobs.BUILD_CAP, [min(u, jobs.BUILD_CAP) for u in usd]","        too_big = not complete or files > params[\"max_files\"]","        return {\"repo\": f\"{owner}/{name}\", \"sha\": sha, \"files\": files, \"lines\": lines, \"complete\": complete, \"too_big\": too_big, \"library\": complete and not ui,","                \"max_files\": params[\"max_files\"], \"builds\": bool(os.environ.get(\"OPENAI_API_KEY\")), \"minutes\": minutes, \"usd\": usd, \"cap\": jobs.BUILD_CAP, \"capped\": capped, \"params\": params, \"cached\": hit,","                \"message\": None if not too_big else (f\"This repository has {files:,} source files; on-demand builds take up to {params['max_files']:,}.\""]},"api/index.py:86-95":{"start":83,"lines":["            raise jobs.Refused(f\"This repository has {'more than ' if not complete else ''}{files:,} source files; on-demand builds take up to \"","                               f\"{params['max_files']:,}. Build it with the command-line tool.\")","        job = jobs.new_job_id()","        usd = min(jobs.estimate(files, lines, params, library=not ui)[1][1], jobs.BUILD_CAP)","        jobs.reserve(job, usd)","        st = {\"id\": job, \"repo\": f\"{owner}/{name}\", \"sha\": sha, \"key\": key, \"params\": params, \"status\": \"queued\", \"stage\": \"queued\",","              \"pct\": 1, \"cost\": 0.0, \"reserved\": usd, \"created\": time.time(), \"stages\": [\"fetch\", \"structure\", \"describe\", \"propose\", \"analysis\"],","              \"log\": [{\"t\": 0, \"msg\": \"Queued\"}]}","        jobs.save(st)","        jobs.lease(job, 0)","        wait_until(asyncio.to_thread(worker.run, job, 0))","        return JSONResponse({\"job\": job, \"poll\": f\"/api/jobs/{job}\"}, status_code=202)","    except jobs.Refused as e:","        return refuse(e)","",""]},"boarding_city/cloud/jobs.py:111-114":{"start":108,"lines":["    return st","","","def lease(job, n):","    \"\"\"Claim run n of a job. -> True if this caller is now its only runner.\"\"\"","    return store.create(f\"jobs/{job}/lease/{n:02d}\")","","","def leased(job):","    \"\"\"The newest run number of a job.\"\"\""]},"boarding_city/cloud/store.py:14-22":{"start":11,"lines":["    return blob.put_blob(path, data, access=\"public\", content_type=content_type, allow_overwrite=True).url","","","def create(path, body=b\"1\", content_type=\"text/plain\"):","    \"\"\"Write only if path doesn't exist yet. -> True if this call created it (a lease or marker it now owns).\"\"\"","    try:","        blob.put_blob(path, body, access=\"public\", content_type=content_type, allow_overwrite=False)","        return True","    except blob.BlobError as e:","        if \"already exists\" in str(e):","            return False","        raise","","","def delete(paths):"]},"boarding_city/cloud/stages.py:111-129":{"start":108,"lines":["","","# ---- stages ----","def s_fetch(c, _):","    c.log(\"Downloading the source from GitHub\", stage=\"fetch\", status=\"running\", pct=3)","    paths = gitrepo.source_files(c.source())","    if not paths:","        raise jobs.Refused(\"No JavaScript or TypeScript source files found. Boarding City maps JS/TS repositories.\")","    if len(paths) > c.p[\"max_files\"]:","        raise jobs.Refused(f\"This repository has {len(paths):,} source files; on-demand builds take up to {c.p['max_files']:,}. \"","                           \"Lower the scope or build it with the command-line tool.\")","    c.log(f\"Got {len(paths):,} source files\", pct=8)","    return {\"paths\": paths, \"tests\": gitrepo.test_files(c.src)}","","","def s_structure(c, _):","    c.log(\"Mapping files, functions and imports\", stage=\"structure\", pct=10)","    S = extract.callgraph(c.source(), extract.run(c.src, c.art(\"fetch\")[\"out\"][\"paths\"]))","    snapshot(c, S=S)","    c.log(f\"Skyline up: {len(S):,} files in {len(Districts([f['path'] for f in S]).keys)} districts\", pct=18)","    return S","","","def s_describe(c, _):","    S = c.art(\"structure\")[\"out\"]"]},"boarding_city/cloud/stages.py:104-108":{"start":101,"lines":["    return c.st, (c.st[\"stages\"][i + 1] if i + 1 \u003c len(c.st[\"stages\"]) else None)","","","def over_cap(c):","    \"\"\"Would one more walkthrough (as costly as the ones traced so far) push this build past its cap? Leaves room for the analysis.\"\"\"","    done = [v for k, v in c.st.get(\"costs\", {}).items() if k.startswith(\"flow:\") and v]","    return c.cost() + (sum(done) / len(done) if done else 0.01) > jobs.BUILD_CAP - 0.015","","","# ---- stages ----","def s_fetch(c, _):"]},"boarding_city/flows.py:113-118":{"start":110,"lines":["        return list(ex.map(lambda f: ctx.copy().run(_trace, work, src, by, repo, f), narrowed))","","","def verify(src, S, raw):","    \"\"\"Keep a step only if the function is defined in that file. A hop is \"direct call\" only if the previous function's","    body (method-aware: up to the next declaration at the same or lower indentation) references the next one.\"\"\"","    by = {f[\"path\"]: f for f in S}","    ind = lambda s: len(s) - len(s.lstrip())","","    def find(p, name):","        fns = [x for x in by.get(p, {\"functions\": []})[\"functions\"] if x[\"name\"] == name]","        if not fns:"]},"boarding_city/cloud/stages.py:290-301":{"start":287,"lines":["    c.st.update(snaps=n, snapshot=path)","","","def finish(st):","    \"\"\"Assemble the finished city, publish it under its cache key, and mark the job done.\"\"\"","    c = Ctx(st)","    S, desc, x = c.art(\"structure\")[\"out\"], c.art(\"describe\")[\"out\"], c.art(\"analysis\")[\"out\"]","    d = data(c, S=S, desc=desc, flows=_flows(c, upto=len(c.art(\"propose\")[\"out\"])), extra=x)","    meta = {**d[\"meta\"], \"sha\": st[\"sha\"][:7], \"key\": st[\"key\"], \"params\": c.p, \"built\": time.time(), \"path\": f\"cities/{st['key']}.html\"}","    # the city's data, not its page: /api/city renders it with the current front end every time it's served","    store.put(f\"city-data/{st['key']}.json\", {\"fog\": c.p[\"features\"][\"fog\"], \"data\": d})","    store.put(f\"cities/{st['key']}.json\", meta)","    c.st = jobs.log(c.st, f\"Done: {meta['flows']} walkthroughs, ${c.cost():.3f} of AI\", status=\"done\", stage=\"done\", pct=100,","                    city=meta[\"path\"], snapshot=meta[\"path\"], cost=c.cost())","    return c.st",""]},"api/index.py:142-148":{"start":139,"lines":["    return JSONResponse(store.get_json(max(rows, key=lambda r: r[2])[1]), headers={\"cache-control\": \"public, s-maxage=60\"})","","","@app.get(\"/api/city\")","def city(path: str):","    \"\"\"Serves a city page on this origin (Blob sends HTML as a sandboxed download, and the app shell needs same-origin","    access to the city). A finished city is rendered from its stored data with the current front end, so every city","    picks up front-end fixes (the CDN cache is per deployment); a build snapshot is served as built. Never other blobs.\"\"\"","    if m := re.fullmatch(r\"cities/([a-z0-9._-]+)\\.html\", path or \"\"):","        stored = store.get_json(f\"city-data/{m.group(1)}.json\")","        page = stored and site.page(stored[\"data\"], fog=stored[\"fog\"]).encode()","        cache = \"public, max-age=300, s-maxage=86400\"","    elif re.fullmatch(r\"jobs/\\d{14}-[0-9a-f]{8}/snap/\\d{4}\\.html\", path or \"\") and (url := store.url_of(path)):"]},"README.md:46-49":{"start":43,"lines":["## Quickstart","","```bash","pip install -r requirements.txt","cp .env.example .env          # add your OpenAI API key","python -m boarding_city build excalidraw/excalidraw","open site/index.html          # or serve the folder: python -m http.server -d site","```","","`build` accepts `owner/name` or a GitHub URL. Options are `--flows N` for the number of walkthroughs (default 6), `--key` and `--out`. Every step is cached per commit in `.cache/`, so rebuilding the same commit is free. `python -m boarding_city site` regenerates the repo list in `site/index.html`."]},".env.example:1-2":{"start":1,"lines":["# Required for `python -m boarding_city build`","OPENAI_API_KEY=","","# Optional model overrides (defaults shown)","BOARDING_FAST_MODEL=gpt-6-luna"]},"scripts/smoke.cjs:1-5":{"start":1,"lines":["// Smoke test: opens every city in site/repos.json in headless Chromium, checks for console errors and that the","// main UI is present, plays the first walkthrough and opens The Daily Commit.","// Setup once:  npm i -D playwright && npx playwright install chromium","// Run:         node scripts/smoke.cjs   (PW_CHROMIUM=/path/to/chrome uses another Chromium build)","const path = require(\"path\"), fs = require(\"fs\");","const { chromium } = require(\"playwright\");","const site = path.join(__dirname, \"..\", \"site\");","const repos = JSON.parse(fs.readFileSync(path.join(site, \"repos.json\"), \"utf8\"));"]},"boarding_city/cloud/jobs.py:17-22":{"start":14,"lines":["from .. import config, repo as gitrepo","from . import store","","MAX_FILES = int(os.environ.get(\"BC_MAX_FILES\", \"1500\"))","DAILY_CAP = float(os.environ.get(\"BC_DAILY_CAP_USD\", \"5\"))","BUILD_CAP = float(os.environ.get(\"BC_BUILD_CAP_USD\", \"0.10\"))  # per public build: walkthroughs stop before it","RATE = int(os.environ.get(\"BC_BUILDS_PER_HOUR\", \"3\"))","ESTIMATES = int(os.environ.get(\"BC_ESTIMATES_PER_HOUR\", \"20\"))","RESUMES = 3  # a job that keeps getting cut off is stopped instead of retried forever","EFFORTS = (\"low\", \"medium\", \"high\")","FEATURES = (\"layers\", \"fog\", \"tabloid\", \"ghost\")",""]},"boarding_city/config.py:20-23":{"start":17,"lines":["","load_env()","","MODELS = {\"fast\": os.environ.get(\"BOARDING_FAST_MODEL\", \"gpt-6-luna\"),      # file picking, naming, headlines","          \"trace\": os.environ.get(\"BOARDING_TRACE_MODEL\", \"gpt-6.1-terra\"),  # flow traces","          \"effort\": os.environ.get(\"BOARDING_TRACE_EFFORT\", \"low\")}","# Per-build overrides (the web builder runs several builds in one process): set with use_models(), read with model().","_models = contextvars.ContextVar(\"models\", default={})","",""]},"boarding_city/extract.py:5-14":{"start":2,"lines":["","Imports resolve relative paths, workspace packages (any package.json \"name\" in the repo) and app-local \"@/\" or \"~/\" aliases.","\"\"\"","import json, os, re","","TOP = re.compile(r\"^(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?(?:function\\*?\\s+(\\w+)|(?:const|let)\\s+(\\w+)\\s*(?::[^=]+)?=\\s*(?:async\\s*)?(?:\\(|\u003c[A-Z]|function\\b|\\w+\\s*=>|(?:React\\.)?(?:memo|forwardRef)\\b)|(?:abstract\\s+)?class\\s+(\\w+))\")","MODS = r\"(?:(?:private|public|protected|static|readonly|override|async|get|set)\\s+)\"","ARROWPROP = re.compile(rf\"^  {MODS}*(\\w+)\\s*(?::[^=]+)?=\\s*(?:async\\s*)?(?:\\(|\\w+\\s*=>|withBatchedUpdates|throttle)\")","METHOD = re.compile(rf\"^  {MODS}*(\\w+)\\s*(?:\u003c[^>]*>)?\\((?:.*\\)\\s*(?::[^{{]+)?\\{{\\s*$|\\s*$)\")","INNER = re.compile(r\"^  (?:const\\s+(\\w+)\\s*(?::[^=]+)?=\\s*(?:async\\s*)?(?:\\([^)]*\\)\\s*(?::[^=]+)?=>|\\w+\\s*=>|useCallback\\(|async\\s*\\()|(?:async\\s+)?function\\s+(\\w+)\\s*\\()\")","KW = {\"if\", \"for\", \"while\", \"switch\", \"catch\", \"constructor\", \"return\", \"super\", \"this\", \"function\", \"else\", \"new\", \"await\", \"typeof\"}","IM = re.compile(r\"\"\"(?:import|export)\\s[^'\"]*?from\\s+['\"]([^'\"]+)['\"]|import\\(['\"]([^'\"]+)['\"]\\)|require\\(['\"]([^'\"]+)['\"]\\)\"\"\")","EXT = (\".ts\", \".tsx\", \".js\", \".jsx\", \".mjs\", \".cjs\")","","","def packages(src):"]}},"videos":{},"scene":"../examples/boarding-city.json"}</script>
+<script type="module">
+// Shared renderers for the scene model. Pure functions that return strings, so the
+// same diagram and code markup feed both the interactive player (in the browser)
+// and the video scenes (written to disk by Node). No imports on purpose: the player
+// inlines this file as is.
+
+const NODE_W = 232;
+const NODE_H = 88;
+const GAP_X = 120;
+const GAP_Y = 72;
+const PAD = 28;
+const ARC = 64;
+
+// Same row, more than one column apart: a straight arrow would cross boxes.
+const skips = (a, b) => Math.abs(a.row - b.row) < 0.5 && Math.abs(a.col - b.col) > 1.5;
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Grid position for every node: taken from col/row when the author set them,
+// otherwise layered left to right along the edges (longest path from a source).
+function layout(wt) {
+  const nodes = wt.nodes;
+  const placed = nodes.every((n) => typeof n.col === "number" && typeof n.row === "number");
+  const grid = new Map();
+  if (placed) {
+    for (const n of nodes) grid.set(n.id, { col: n.col, row: n.row });
+  } else {
+    const rank = new Map(nodes.map((n) => [n.id, 0]));
+    for (let i = 0; i < nodes.length; i++) {
+      for (const e of wt.edges) {
+        if (rank.has(e.from) && rank.has(e.to) && rank.get(e.to) < rank.get(e.from) + 1 && i < nodes.length - 1) {
+          rank.set(e.to, rank.get(e.from) + 1);
+        }
+      }
+    }
+    // Connected boxes go in columns by rank, a column taller than `max` wraps
+    // into the next one; boxes with no arrows line up in rows underneath.
+    const linked = new Set(wt.edges.flatMap((e) => [e.from, e.to]));
+    const max = Math.max(3, Math.ceil(Math.sqrt(nodes.length)));
+    const byRank = new Map();
+    for (const n of nodes.filter((n) => linked.has(n.id))) byRank.set(rank.get(n.id), [...(byRank.get(rank.get(n.id)) || []), n]);
+    let col = 0;
+    let height = 0;
+    for (const r of [...byRank.keys()].sort((a, b) => a - b)) {
+      const group = byRank.get(r);
+      for (let i = 0; i < group.length; i += max) {
+        group.slice(i, i + max).forEach((n, row) => grid.set(n.id, { col, row }));
+        height = Math.max(height, Math.min(max, group.length - i));
+        col++;
+      }
+    }
+    const loose = nodes.filter((n) => !linked.has(n.id));
+    const across = Math.max(col, Math.min(loose.length, max + 1));
+    loose.forEach((n, i) => grid.set(n.id, { col: i % across, row: height + Math.floor(i / across) }));
+  }
+  // Arrows that skip over boxes in their row arc above it, so leave room on top.
+  const arcs = wt.edges.some((e) => grid.has(e.from) && grid.has(e.to) && skips(grid.get(e.from), grid.get(e.to)));
+  const top = PAD + (arcs ? ARC : 0);
+  const box = new Map();
+  let maxX = 0;
+  let maxY = 0;
+  for (const [id, { col, row }] of grid) {
+    const x = PAD + col * (NODE_W + GAP_X);
+    const y = top + row * (NODE_H + GAP_Y);
+    box.set(id, { x, y, w: NODE_W, h: NODE_H });
+    maxX = Math.max(maxX, x + NODE_W);
+    maxY = Math.max(maxY, y + NODE_H);
+  }
+  return { box, width: maxX + PAD, height: maxY + PAD };
+}
+
+function edgeGeometry(a, b) {
+  const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+  const bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  const dx = bc.x - ac.x;
+  const dy = bc.y - ac.y;
+  let p1, p2, c1, c2;
+  if (Math.abs(dy) < a.h / 2 && Math.abs(dx) > a.w + GAP_X * 1.5) {
+    const lift = Math.min(a.y, b.y) - ARC * 1.25;
+    p1 = { x: ac.x, y: a.y };
+    p2 = { x: bc.x, y: b.y };
+    c1 = { x: p1.x, y: lift };
+    c2 = { x: p2.x, y: lift };
+  } else if (Math.abs(dx) >= Math.abs(dy) * 0.9) {
+    const s = Math.sign(dx) || 1;
+    p1 = { x: ac.x + (s * a.w) / 2, y: ac.y };
+    p2 = { x: bc.x - (s * b.w) / 2, y: bc.y };
+    const k = Math.max(36, Math.abs(p2.x - p1.x) * 0.45);
+    c1 = { x: p1.x + s * k, y: p1.y };
+    c2 = { x: p2.x - s * k, y: p2.y };
+  } else {
+    const s = Math.sign(dy) || 1;
+    p1 = { x: ac.x, y: ac.y + (s * a.h) / 2 };
+    p2 = { x: bc.x, y: bc.y - (s * b.h) / 2 };
+    const k = Math.max(28, Math.abs(p2.y - p1.y) * 0.45);
+    c1 = { x: p1.x, y: p1.y + s * k };
+    c2 = { x: p2.x, y: p2.y - s * k };
+  }
+  const f = (v) => Math.round(v * 10) / 10;
+  const d = `M${f(p1.x)},${f(p1.y)} C${f(c1.x)},${f(c1.y)} ${f(c2.x)},${f(c2.y)} ${f(p2.x)},${f(p2.y)}`;
+  // Bezier midpoint, where the label sits.
+  const mid = {
+    x: 0.125 * p1.x + 0.375 * c1.x + 0.375 * c2.x + 0.125 * p2.x,
+    y: 0.125 * p1.y + 0.375 * c1.y + 0.375 * c2.y + 0.125 * p2.y,
+  };
+  // Room for a label: the straight gap between the two ends.
+  return { d, mid, room: Math.hypot(p2.x - p1.x, p2.y - p1.y) };
+}
+
+function wrap(text, max) {
+  const words = String(text).split(/\s+/);
+  const lines = [""];
+  for (const w of words) {
+    const cur = lines[lines.length - 1];
+    if (cur && (cur + " " + w).length > max) lines.push(w);
+    else lines[lines.length - 1] = cur ? cur + " " + w : w;
+  }
+  return lines.slice(0, 2);
+}
+
+// The architecture diagram as one SVG. `prefix` keeps ids unique when several
+// copies share a page (one per video scene).
+function diagramSVG(wt, { prefix = "d" } = {}) {
+  const { box, width, height } = layout(wt);
+  const drawn = wt.edges
+    .filter((e) => box.has(e.from) && box.has(e.to))
+    .map((e) => ({ e, ...edgeGeometry(box.get(e.from), box.get(e.to)) }));
+  const edges = drawn
+    .map(
+      ({ e, d }) =>
+        `<g class="edge" data-edge="${esc(e.id)}" id="${prefix}-e-${esc(e.id)}"><path class="edge-base" d="${d}" marker-end="url(#${prefix}-arrow)"/><path class="edge-lit" d="${d}" pathLength="1" marker-end="url(#${prefix}-arrow-lit)"/><path class="edge-flow" d="${d}" pathLength="1"/></g>`,
+    )
+    .join("");
+  // Labels sit above every line. One longer than its gap is shortened, so it never covers a box.
+  // Two labels that would touch are pulled apart along the vertical.
+  const placed = [];
+  const clear = (x, y, w) => !placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 4 && Math.abs(p.y - y) < 26);
+  const labels = drawn
+    .filter(({ e }) => e.label)
+    .map(({ e, mid, room }) => {
+      const fit = Math.max(6, Math.floor((room - 24) / 7.2));
+      const text = e.label.length > fit ? e.label.slice(0, fit - 1).trimEnd() + "…" : e.label;
+      const w = text.length * 7.2 + 16;
+      const x = Math.round(mid.x);
+      const y = Math.round([0, 26, -26, 52, -52].map((d) => mid.y + d).find((y) => clear(x, y, w)) ?? mid.y);
+      placed.push({ x, y, w });
+      return `<g class="edge-label" data-edge="${esc(e.id)}" id="${prefix}-l-${esc(e.id)}" transform="translate(${x},${y})"><title>${esc(e.label)}</title><rect x="${-(text.length * 3.6 + 8)}" y="-11" width="${text.length * 7.2 + 16}" height="22" rx="11"/><text text-anchor="middle" dy="4">${esc(text)}</text></g>`;
+    })
+    .join("");
+  const nodes = wt.nodes
+    .map((n) => {
+      const b = box.get(n.id);
+      const kind = n.kind || "service";
+      const lines = wrap(n.label, 18);
+      const ty = n.sub ? (lines.length > 1 ? 28 : 36) : lines.length > 1 ? 38 : 50;
+      const label = lines
+        .map((l, i) => `<text class="node-label" x="${b.w / 2}" y="${ty + i * 22}" text-anchor="middle">${esc(l)}</text>`)
+        .join("");
+      const subText = n.sub && n.sub.length > 28 ? n.sub.slice(0, 27).trimEnd() + "…" : n.sub;
+      const sub = n.sub
+        ? `<text class="node-sub" x="${b.w / 2}" y="${ty + lines.length * 22 + 6}" text-anchor="middle"><title>${esc(n.sub)}</title>${esc(subText)}</text>`
+        : "";
+      const cap = kind === "store" ? `<path class="node-cap" d="M14,14 Q${b.w / 2},30 ${b.w - 14},14"/>` : "";
+      return `<g class="node kind-${esc(kind)}" data-node="${esc(n.id)}" id="${prefix}-n-${esc(n.id)}" transform="translate(${b.x},${b.y})" tabindex="0" role="button" aria-label="${esc(n.label)}"><g class="node-body"><rect class="node-glow" x="-6" y="-6" width="${b.w + 12}" height="${b.h + 12}" rx="20"/><rect class="node-box" width="${b.w}" height="${b.h}" rx="14"/>${cap}${label}${sub}</g></g>`;
+    })
+    .join("");
+  const marker = (id, cls) =>
+    `<marker id="${prefix}-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="${cls}" d="M0,0 L10,5 L0,10 z"/></marker>`;
+  return `<svg class="diagram" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><defs>${marker("arrow", "arrow")}${marker("arrow-lit", "arrow-lit")}</defs><g class="edges">${edges}</g><g class="nodes">${nodes}</g><g class="labels">${labels}</g></svg>`;
+}
+
+const KEYWORDS = new Set(
+  (
+    "def class return if elif else for while in not and or is None True False import from as with try except finally raise " +
+    "async await yield lambda pass break continue global const let var function new this null undefined true false export default " +
+    "extends switch case throw typeof instanceof select insert update delete create table where join on values into alter add " +
+    "primary key references index not null default unique set then fi do done esac echo local server location listen proxy_pass"
+  ).split(" "),
+);
+
+function highlight(line) {
+  let out = "";
+  const re = /(#.*$|\/\/.*$|--\s.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w]*)/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(line))) {
+    out += esc(line.slice(last, m.index));
+    if (m[1]) out += `<span class="t-c">${esc(m[1])}</span>`;
+    else if (m[2]) out += `<span class="t-s">${esc(m[2])}</span>`;
+    else if (m[3]) out += `<span class="t-n">${esc(m[3])}</span>`;
+    else if (KEYWORDS.has(m[4].toLowerCase()) && m[4] === m[4].toLowerCase()) out += `<span class="t-k">${esc(m[4])}</span>`;
+    else if (line[re.lastIndex] === "(") out += `<span class="t-f">${esc(m[4])}</span>`;
+    else out += esc(m[4]);
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+
+// A code excerpt: `snip` is { start, lines[] } read from the repo, `ref` is the
+// scene's { file, lines: [a, b], label }. Lines inside [a, b] are marked.
+function codeHTML(ref, snip, { maxLines = Infinity } = {}) {
+  const [a, b] = ref.lines;
+  let lines = snip.lines.map((text, i) => ({ n: snip.start + i, text }));
+  if (lines.length > maxLines) {
+    const from = Math.max(0, Math.min(a - snip.start - 1, lines.length - maxLines));
+    lines = lines.slice(from, from + maxLines);
+  }
+  const indent = Math.min(...lines.filter((l) => l.text.trim()).map((l) => l.text.match(/^\s*/)[0].length));
+  const body = lines
+    .map(({ n, text }) => {
+      const hl = n >= a && n <= b ? " hl" : "";
+      return `<div class="ln${hl}"><span class="no">${n}</span><span class="tx">${highlight(text.slice(indent).replace(/\t/g, "  ")) || " "}</span></div>`;
+    })
+    .join("");
+  const range = a === b ? `${a}` : `${a}-${b}`;
+  return `<figure class="code"><figcaption><span class="path">${esc(ref.file)}</span><span class="range">${range}</span></figcaption>${
+    ref.label ? `<div class="code-label">${esc(ref.label)}</div>` : ""
+  }<pre>${body}</pre></figure>`;
+}
+
+// Every scene across all tracks, flattened, with its track attached.
+function allScenes(wt) {
+  return wt.tracks.flatMap((t) => t.scenes.map((s, i) => ({ ...s, track: t.id, index: i })));
+}
+
+// Interactive player. Runs after render.js in the same inline module, so
+// diagramSVG, codeHTML and esc are in scope. Reads the scene file and code
+// excerpts embedded in the page: it works from file:// with no server.
+
+const { wt, snippets, videos, scene: sceneFile } = JSON.parse(document.getElementById("walkthrough-data").textContent);
+const $ = (sel) => document.querySelector(sel);
+const root = document.documentElement;
+
+const state = { track: 0, scene: 0, playing: false, timer: null, started: 0 };
+
+// Theme: the reader's choice, else the system's. Storage can be off (sandboxed
+// frames, data: URLs); the page then just forgets the choice.
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+};
+const savedTheme = store.get("walkthrough-theme");
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const applyTheme = () => (root.dataset.theme = savedTheme || (systemDark.matches ? "dark" : "light"));
+applyTheme();
+systemDark.addEventListener("change", () => !store.get("walkthrough-theme") && applyTheme());
+function toggleTheme() {
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  store.set("walkthrough-theme", root.dataset.theme);
+}
+
+$("#title").textContent = wt.title;
+$("#subtitle").textContent = wt.subtitle || "";
+document.title = `${wt.title} · walkthrough`;
+$("#diagram").innerHTML = diagramSVG(wt, { prefix: "p" });
+// Wide diagrams sit on top at full width, with the story below; others sit beside it.
+const geo = layout(wt);
+const { width: dw, height: dh } = geo;
+document.body.dataset.layout = dw / dh > 1.7 ? "wide" : "tall";
+
+// Camera: on narrow screens the view zooms to the lit boxes, so a wide diagram
+// stays readable on a phone. Elsewhere it shows the whole diagram.
+const narrow = matchMedia("(max-width: 900px)");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let view = [0, 0, dw, dh];
+let viewAnim = 0;
+function camera(ids) {
+  let target = [0, 0, dw, dh];
+  const boxes = ids.map((id) => geo.box.get(id)).filter(Boolean);
+  if (narrow.matches && boxes.length && boxes.length < wt.nodes.length) {
+    const pad = 36;
+    let x0 = Math.min(...boxes.map((b) => b.x)) - pad;
+    let y0 = Math.min(...boxes.map((b) => b.y)) - pad;
+    let x1 = Math.max(...boxes.map((b) => b.x + b.w)) + pad;
+    let y1 = Math.max(...boxes.map((b) => b.y + b.h)) + pad;
+    const minW = 560;
+    if (x1 - x0 < minW) [x0, x1] = [(x0 + x1 - minW) / 2, (x0 + x1 + minW) / 2];
+    target = [x0, y0, x1 - x0, y1 - y0];
+  }
+  const from = view;
+  const start = performance.now();
+  const ms = reduced.matches ? 0 : 600;
+  cancelAnimationFrame(viewAnim);
+  const step = (now) => {
+    const f = ms ? Math.min(1, (now - start) / ms) : 1;
+    const e = 1 - Math.pow(1 - f, 3);
+    view = from.map((v, i) => v + (target[i] - v) * e);
+    svg.setAttribute("viewBox", view.map((v) => v.toFixed(1)).join(" "));
+    if (f < 1) viewAnim = requestAnimationFrame(step);
+  };
+  viewAnim = requestAnimationFrame(step);
+}
+const svg = $("#diagram svg");
+
+$("#tracks").innerHTML = wt.tracks
+  .map((t, i) => `<button role="tab" data-track="${i}" title="${esc(t.summary || "")}">${esc(t.title)}</button>`)
+  .join("");
+
+const track = () => wt.tracks[state.track];
+const scene = () => track().scenes[state.scene];
+const sceneSeconds = (s) => s.duration || Math.max(6, Math.round(s.narration.split(/\s+/).length / 2.5 + 2));
+
+function renderProgress() {
+  $("#progress").innerHTML = track()
+    .scenes.map((s, i) => `<button data-scene="${i}" title="${esc(s.title)}" aria-label="Step ${i + 1}: ${esc(s.title)}" class="${i < state.scene ? "done" : ""}"><i></i></button>`)
+    .join("");
+}
+
+function show() {
+  const t = track();
+  const s = scene();
+  for (const b of document.querySelectorAll("#tracks button")) b.setAttribute("aria-selected", String(+b.dataset.track === state.track));
+  const lit = new Set(s.nodes || []);
+  const litEdges = new Set(s.edges || []);
+  svg.classList.toggle("focus", lit.size + litEdges.size > 0);
+  for (const g of svg.querySelectorAll(".node")) g.classList.toggle("lit", lit.has(g.dataset.node));
+  for (const g of svg.querySelectorAll(".edge, .edge-label")) g.classList.toggle("lit", litEdges.has(g.dataset.edge));
+  camera([...lit]);
+  $("#stage-track").textContent = t.title;
+  $("#stage-hint").textContent = "Click a box to explore it";
+  const codes = (s.code || [])
+    .map((ref, i) => {
+      const snip = snippets[`${ref.file}:${ref.lines[0]}-${ref.lines[1]}`];
+      return snip ? `<div class="fade-in d${Math.min(i + 2, 3)}">${codeHTML(ref, snip)}</div>` : "";
+    })
+    .join("");
+  $("#panel").innerHTML = `<div class="story"><div class="step"><span class="pill">${state.scene + 1} / ${t.scenes.length}</span><span>${esc(t.summary || t.title)}</span></div><h2 class="fade-in">${esc(s.title)}</h2><p class="narration fade-in d1">${esc(s.narration)}</p></div><div class="codes">${codes}</div>`;
+  $("#panel").scrollTop = 0;
+  for (const pre of document.querySelectorAll("#panel pre")) {
+    const hl = pre.querySelector(".hl");
+    if (hl) pre.scrollTop = Math.max(0, hl.offsetTop - pre.clientHeight / 4);
+  }
+  renderProgress();
+  $("#prev").disabled = state.scene === 0 && state.track === 0;
+  $("#next .label").textContent = state.scene === t.scenes.length - 1 ? (state.track < wt.tracks.length - 1 ? "Next track" : "Done") : "Next";
+  $("#next").disabled = state.scene === t.scenes.length - 1 && state.track === wt.tracks.length - 1;
+  try { history.replaceState(null, "", `#${t.id}/${s.id}`); } catch {}
+  if (state.playing) schedule();
+}
+
+function go(track, sceneIndex) {
+  state.track = track;
+  state.scene = sceneIndex;
+  closeCard();
+  show();
+  if (document.getElementById("video-panel").classList.contains("open")) renderVideoPanel();
+}
+function next() {
+  if (state.scene < track().scenes.length - 1) go(state.track, state.scene + 1);
+  else if (state.track < wt.tracks.length - 1) go(state.track + 1, 0);
+  else setPlaying(false);
+}
+function prev() {
+  if (state.scene > 0) go(state.track, state.scene - 1);
+  else if (state.track > 0) go(state.track - 1, wt.tracks[state.track - 1].scenes.length - 1);
+}
+
+// Autoplay: each scene stays for its duration, the progress bar fills meanwhile.
+function schedule() {
+  cancelAnimationFrame(state.timer);
+  state.started = performance.now();
+  const total = sceneSeconds(scene()) * 1000;
+  const tick = (now) => {
+    const bar = document.querySelector(`#progress button[data-scene="${state.scene}"] i`);
+    const f = Math.min(1, (now - state.started) / total);
+    if (bar) bar.style.width = `${f * 100}%`;
+    if (f >= 1) next();
+    else state.timer = requestAnimationFrame(tick);
+  };
+  state.timer = requestAnimationFrame(tick);
+}
+function setPlaying(on) {
+  state.playing = on;
+  $("#play").innerHTML = on
+    ? `<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>`
+    : `<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>`;
+  $("#play").setAttribute("aria-label", on ? "Pause" : "Play");
+  if (on) schedule();
+  else {
+    cancelAnimationFrame(state.timer);
+    renderProgress();
+  }
+}
+
+// Clicking a box opens what it is, its files and every scene that talks about it.
+function openCard(id) {
+  const n = wt.nodes.find((x) => x.id === id);
+  if (!n) return;
+  const about = wt.tracks.flatMap((t, ti) =>
+    t.scenes.map((s, si) => ({ s, ti, si, t })).filter(({ s }) => (s.nodes || []).includes(id)),
+  );
+  $("#card").innerHTML = `<button class="close" aria-label="Close">×</button><h3>${esc(n.label)}</h3>${n.sub ? `<div class="sub">${esc(n.sub)}</div>` : ""}${
+    n.summary ? `<p>${esc(n.summary)}</p>` : ""
+  }${n.files?.length ? `<h4>Key files</h4><ul class="files">${n.files.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}${
+    about.length
+      ? `<h4>Scenes about it</h4><ul class="scenes">${about
+          .slice(0, 8)
+          .map(({ s, ti, si, t }) => `<li><button data-go="${ti}:${si}">${esc(s.title)} <span>· ${esc(t.title)}</span></button></li>`)
+          .join("")}</ul>`
+      : ""
+  }`;
+  $("#card").classList.add("open");
+  for (const g of svg.querySelectorAll(".node")) g.classList.toggle("lit", g.dataset.node === id);
+  svg.classList.add("focus");
+  camera([id, ...wt.edges.flatMap((e) => (e.from === id ? [e.to] : e.to === id ? [e.from] : []))]);
+  for (const g of svg.querySelectorAll(".edge, .edge-label"))
+    g.classList.toggle("lit", wt.edges.some((e) => e.id === g.dataset.edge && (e.from === id || e.to === id)));
+}
+function closeCard() {
+  if (!$("#card").classList.contains("open")) return false;
+  $("#card").classList.remove("open");
+  return true;
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-track]");
+  if (t) return go(+t.dataset.track, 0);
+  const s = e.target.closest("[data-scene]");
+  if (s) return go(state.track, +s.dataset.scene);
+  const g = e.target.closest("[data-go]");
+  if (g) {
+    const [ti, si] = g.dataset.go.split(":").map(Number);
+    return go(ti, si);
+  }
+  const n = e.target.closest(".node");
+  if (n) return openCard(n.dataset.node);
+  if (e.target.closest(".close") || (e.target.closest("#diagram") && closeCard())) {
+    closeCard();
+    show();
+  }
+});
+$("#prev").onclick = prev;
+$("#next").onclick = next;
+$("#play").onclick = () => setPlaying(!state.playing);
+$("#theme").onclick = toggleTheme;
+narrow.addEventListener("change", () => camera(scene().nodes || []));
+
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === "ArrowRight" || k === "j") next();
+  else if (k === "ArrowLeft" || k === "k") prev();
+  else if (k === " ") setPlaying(!state.playing);
+  else if (k === "Home") go(state.track, 0);
+  else if (k === "End") go(state.track, track().scenes.length - 1);
+  else if (k === "t") toggleTheme();
+  else if (k === "Escape") (closeCard() && show(), toggleVideoPanel(false));
+  else if (/^[1-9]$/.test(k) && wt.tracks[+k - 1]) go(+k - 1, 0);
+  else if (k === "Enter" && document.activeElement?.classList.contains("node")) openCard(document.activeElement.dataset.node);
+  else return;
+  e.preventDefault();
+});
+
+// Deep links: #track/scene.
+const [hashTrack, hashScene] = decodeURIComponent(location.hash.slice(1)).split("/");
+const ti = Math.max(0, wt.tracks.findIndex((t) => t.id === hashTrack));
+const si = Math.max(0, wt.tracks[ti].scenes.findIndex((s) => s.id === hashScene));
+setPlaying(false);
+go(ti, si);
+
+// Video of the current track. Served by `walkthrough <folder>`, the page can make
+// the film and play it here; opened as a plain file, it plays a film made
+// earlier or shows the one command that makes it.
+const panel = $("#video-panel");
+let served = null; // per-track status from the local server, or null for a plain file
+let poll = 0;
+
+async function refreshVideos() {
+  try {
+    const r = await fetch("api/videos", { cache: "no-store" });
+    served = r.ok ? await r.json() : null;
+  } catch {
+    served = null;
+  }
+}
+
+function renderVideoPanel() {
+  const t = track();
+  const s = served?.[t.id] || (videos[t.id] ? { state: "done", url: videos[t.id] } : { state: "none" });
+  const cmd = `npx github:albertnahas/codebase-walkthrough video ${sceneFile} --track ${t.id} -o ${t.id}.mp4`;
+  let body;
+  if (s.state === "done")
+    body = `<video controls playsinline preload="metadata" src="${esc(s.url)}"></video><div class="row"><a href="${esc(s.url)}" download>Download ${esc(s.url)}</a>${
+      served ? `<button class="link" data-make>Make it again</button>` : ""
+    }</div>`;
+  else if (s.state === "running")
+    body = `<div class="progress-line"><span class="spinner"></span><span>${esc(s.message || "working")}</span></div><p class="muted">A narrated film takes a few minutes. The first one also downloads the voice once (about 500 MB). You can keep reading meanwhile.</p>`;
+  else if (served)
+    body = `${s.state === "error" ? `<p class="error">${esc(s.message)}</p>` : ""}<p class="muted">A narrated film of this track, made on your machine. It takes a few minutes; the first one also downloads the voice once.</p><button class="nav-btn primary" data-make>Make the video</button>`;
+  else
+    body = `<p class="muted">Make a narrated film of this track on your machine. Run this next to ${esc(sceneFile)}:</p><pre class="cmd"><code>${esc(cmd)}</code></pre><button class="nav-btn" data-copy>Copy</button><p class="muted small">Or open the page with <code>walkthrough &lt;folder&gt;</code> and use this button to make it here.</p>`;
+  panel.innerHTML = `<div class="video-head"><b>Video</b><span>${esc(t.title)}</span><button class="close" aria-label="Close">×</button></div>${body}`;
+  clearTimeout(poll);
+  if (s.state === "running") poll = setTimeout(async () => (await refreshVideos(), panel.classList.contains("open") && renderVideoPanel()), 1500);
+}
+
+async function toggleVideoPanel(open = !panel.classList.contains("open")) {
+  panel.classList.toggle("open", open);
+  $("#video-btn").setAttribute("aria-expanded", String(open));
+  if (open) {
+    await refreshVideos();
+    renderVideoPanel();
+  } else clearTimeout(poll);
+}
+
+$("#video-btn").onclick = () => toggleVideoPanel();
+panel.addEventListener("click", async (e) => {
+  if (e.target.closest(".close")) return toggleVideoPanel(false);
+  if (e.target.closest("[data-copy]")) {
+    await navigator.clipboard.writeText(panel.querySelector(".cmd code").textContent);
+    e.target.closest("[data-copy]").textContent = "Copied";
+  }
+  if (e.target.closest("[data-make]")) {
+    served = await (await fetch(`api/videos?track=${encodeURIComponent(track().id)}`, { method: "POST" })).json();
+    renderVideoPanel();
+  }
+});
+
+</script>
+</body>
+</html>

@@ -1,7 +1,36 @@
 {
   "name": "codebase-walkthrough",
   "version": "0.1.0",
-  "description": "Turn any codebase into an interactive onboarding walkthrough and a narrated video, from one editable scene file.",
+  "description": "Turn any codebase or folder into an interactive onboarding walkthrough and a narrated video: architecture diagram, code tours checked against the source, free static mode or AI with Claude Code.",
+  "keywords": [
+    "onboarding",
+    "developer-onboarding",
+    "code-tour",
+    "codebase",
+    "walkthrough",
+    "architecture-diagram",
+    "documentation",
+    "documentation-generator",
+    "static-analysis",
+    "import-graph",
+    "video",
+    "text-to-speech",
+    "kokoro",
+    "claude-code",
+    "ai",
+    "cli",
+    "developer-tools"
+  ],
+  "homepage": "https://albertnahas.github.io/codebase-walkthrough/",
+  "bugs": {
+    "url": "https://github.com/albertnahas/codebase-walkthrough/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/albertnahas/codebase-walkthrough.git"
+  },
+  "license": "MIT",
+  "author": "Albert Nahas",
   "type": "module",
   "bin": {
     "walkthrough": "bin/walkthrough.js"
@@ -17,14 +46,5 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js"
-  },
-  "keywords": [
-    "onboarding",
-    "codebase",
-    "architecture",
-    "walkthrough",
-    "video",
-    "documentation"
-  ],
-  "license": "MIT"
+  }
 }

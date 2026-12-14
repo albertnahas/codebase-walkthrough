@@ -1,8 +1,23 @@
 # codebase-walkthrough
 
-**Turn any codebase into an onboarding walkthrough you can click through, and a narrated video, from one editable scene file.**
+**Onboard onto any codebase in minutes. Turn a repo, or one folder of it, into an interactive onboarding walkthrough and a narrated video, with every claim checked against the code.**
 
-You get an architecture diagram that lights up part by part, plain-language narration, and the exact lines of code behind every claim. Every code reference is checked against the source, so the walkthrough cannot quietly drift from the code.
+[![Live demo](https://img.shields.io/badge/live_demo-open-2dd4bf)](https://albertnahas.github.io/codebase-walkthrough/)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Node 18+](https://img.shields.io/badge/node-18%2B-339933)](https://nodejs.org)
+![No dependencies](https://img.shields.io/badge/dependencies-0-success)
+
+![An architecture diagram that lights up part by part, next to the code behind each step](docs/social-preview.png)
+
+**[Try the live demo](https://albertnahas.github.io/codebase-walkthrough/)**: a walkthrough of [Boarding City](https://github.com/albertnahas/boarding-city), made by this tool.
+
+A code tour for people who are new to a codebase: the new hire, the engineer taking over a service, the reviewer of an unfamiliar module. You get an architecture diagram that lights up part by part, plain-language narration, and the exact lines of code behind every step. Every code reference is checked against the source, so the walkthrough cannot quietly drift from the code. The same scene file also renders a narrated onboarding video.
+
+- **Works on any repo or any folder** (a service in a monorepo, one package), in any language; arrows from imports for Python, JavaScript and TypeScript.
+- **Free mode with no AI** from static analysis and git history, or a story written by [Claude Code](https://claude.com/claude-code) reading the code.
+- **One offline HTML page**: keyboard driven, light and dark, works on a phone.
+- **Narrated MP4** with a local Kokoro voice: no Python, no account, nothing sent anywhere.
+- **Plain JSON you can edit**, verified against the code in CI with `walkthrough verify`.
 
 ## Quick start
 
