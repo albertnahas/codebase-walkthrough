@@ -89,7 +89,7 @@ function show() {
   const litEdges = new Set(s.edges || []);
   svg.classList.toggle("focus", lit.size + litEdges.size > 0);
   for (const g of svg.querySelectorAll(".node")) g.classList.toggle("lit", lit.has(g.dataset.node));
-  for (const g of svg.querySelectorAll(".edge")) g.classList.toggle("lit", litEdges.has(g.dataset.edge));
+  for (const g of svg.querySelectorAll(".edge, .edge-label")) g.classList.toggle("lit", litEdges.has(g.dataset.edge));
   camera([...lit]);
   $("#stage-track").textContent = t.title;
   $("#stage-hint").textContent = "Click a box to explore it";
@@ -177,7 +177,7 @@ function openCard(id) {
   for (const g of svg.querySelectorAll(".node")) g.classList.toggle("lit", g.dataset.node === id);
   svg.classList.add("focus");
   camera([id, ...wt.edges.flatMap((e) => (e.from === id ? [e.to] : e.to === id ? [e.from] : []))]);
-  for (const g of svg.querySelectorAll(".edge"))
+  for (const g of svg.querySelectorAll(".edge, .edge-label"))
     g.classList.toggle("lit", wt.edges.some((e) => e.id === g.dataset.edge && (e.from === id || e.to === id)));
 }
 function closeCard() {

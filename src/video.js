@@ -188,7 +188,7 @@ for (const id in D.to.edge) {
   const g = q("#" + D.prefix + "-e-" + CSS.escape(id));
   const a = D.from.edge[id], b = D.to.edge[id];
   const at = D.build ? edgeStart + j++ * 0.08 : edgeStart;
-  const rest = g.querySelectorAll(".edge-base, .edge-label");
+  const rest = [g.querySelector(".edge-base"), q("#" + D.prefix + "-l-" + CSS.escape(id))].filter(Boolean);
   tl.fromTo(rest, { opacity: D.build ? 0 : a.opacity }, { opacity: b.opacity, duration: 0.5 }, D.build ? at : 0.1);
   const lit = g.querySelector(".edge-lit"), flow = g.querySelector(".edge-flow");
   if (b.lit) {

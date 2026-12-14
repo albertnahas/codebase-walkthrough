@@ -8,6 +8,10 @@ export const NODE_H = 88;
 const GAP_X = 120;
 const GAP_Y = 72;
 const PAD = 28;
+const ARC = 64;
+
+// Same row, more than one column apart: a straight arrow would cross boxes.
+const skips = (a, b) => Math.abs(a.row - b.row) < 0.5 && Math.abs(a.col - b.col) > 1.5;
 
 export function esc(s) {
   return String(s ?? "")
@@ -42,12 +46,15 @@ export function layout(wt) {
       grid.set(n.id, { col: c, row: r });
     }
   }
+  // Arrows that skip over boxes in their row arc above it, so leave room on top.
+  const arcs = wt.edges.some((e) => grid.has(e.from) && grid.has(e.to) && skips(grid.get(e.from), grid.get(e.to)));
+  const top = PAD + (arcs ? ARC : 0);
   const box = new Map();
   let maxX = 0;
   let maxY = 0;
   for (const [id, { col, row }] of grid) {
     const x = PAD + col * (NODE_W + GAP_X);
-    const y = PAD + row * (NODE_H + GAP_Y);
+    const y = top + row * (NODE_H + GAP_Y);
     box.set(id, { x, y, w: NODE_W, h: NODE_H });
     maxX = Math.max(maxX, x + NODE_W);
     maxY = Math.max(maxY, y + NODE_H);
@@ -61,7 +68,13 @@ function edgeGeometry(a, b) {
   const dx = bc.x - ac.x;
   const dy = bc.y - ac.y;
   let p1, p2, c1, c2;
-  if (Math.abs(dx) >= Math.abs(dy) * 0.9) {
+  if (Math.abs(dy) < a.h / 2 && Math.abs(dx) > a.w + GAP_X * 1.5) {
+    const lift = Math.min(a.y, b.y) - ARC * 1.25;
+    p1 = { x: ac.x, y: a.y };
+    p2 = { x: bc.x, y: b.y };
+    c1 = { x: p1.x, y: lift };
+    c2 = { x: p2.x, y: lift };
+  } else if (Math.abs(dx) >= Math.abs(dy) * 0.9) {
     const s = Math.sign(dx) || 1;
     p1 = { x: ac.x + (s * a.w) / 2, y: ac.y };
     p2 = { x: bc.x - (s * b.w) / 2, y: bc.y };
@@ -83,7 +96,8 @@ function edgeGeometry(a, b) {
     x: 0.125 * p1.x + 0.375 * c1.x + 0.375 * c2.x + 0.125 * p2.x,
     y: 0.125 * p1.y + 0.375 * c1.y + 0.375 * c2.y + 0.125 * p2.y,
   };
-  return { d, mid };
+  // Room for a label: the straight gap between the two ends.
+  return { d, mid, room: Math.hypot(p2.x - p1.x, p2.y - p1.y) };
 }
 
 function wrap(text, max) {
@@ -101,14 +115,22 @@ function wrap(text, max) {
 // copies share a page (one per video scene).
 export function diagramSVG(wt, { prefix = "d" } = {}) {
   const { box, width, height } = layout(wt);
-  const edges = wt.edges
+  const drawn = wt.edges
     .filter((e) => box.has(e.from) && box.has(e.to))
-    .map((e) => {
-      const { d, mid } = edgeGeometry(box.get(e.from), box.get(e.to));
-      const label = e.label
-        ? `<g class="edge-label" transform="translate(${Math.round(mid.x)},${Math.round(mid.y)})"><rect x="${-(e.label.length * 3.6 + 8)}" y="-11" width="${e.label.length * 7.2 + 16}" height="22" rx="11"/><text text-anchor="middle" dy="4">${esc(e.label)}</text></g>`
-        : "";
-      return `<g class="edge" data-edge="${esc(e.id)}" id="${prefix}-e-${esc(e.id)}"><path class="edge-base" d="${d}" marker-end="url(#${prefix}-arrow)"/><path class="edge-lit" d="${d}" pathLength="1" marker-end="url(#${prefix}-arrow-lit)"/><path class="edge-flow" d="${d}" pathLength="1"/>${label}</g>`;
+    .map((e) => ({ e, ...edgeGeometry(box.get(e.from), box.get(e.to)) }));
+  const edges = drawn
+    .map(
+      ({ e, d }) =>
+        `<g class="edge" data-edge="${esc(e.id)}" id="${prefix}-e-${esc(e.id)}"><path class="edge-base" d="${d}" marker-end="url(#${prefix}-arrow)"/><path class="edge-lit" d="${d}" pathLength="1" marker-end="url(#${prefix}-arrow-lit)"/><path class="edge-flow" d="${d}" pathLength="1"/></g>`,
+    )
+    .join("");
+  // Labels sit above every line. One longer than its gap is shortened, so it never covers a box.
+  const labels = drawn
+    .filter(({ e }) => e.label)
+    .map(({ e, mid, room }) => {
+      const fit = Math.max(6, Math.floor((room - 24) / 7.2));
+      const text = e.label.length > fit ? e.label.slice(0, fit - 1).trimEnd() + "…" : e.label;
+      return `<g class="edge-label" data-edge="${esc(e.id)}" id="${prefix}-l-${esc(e.id)}" transform="translate(${Math.round(mid.x)},${Math.round(mid.y)})"><title>${esc(e.label)}</title><rect x="${-(text.length * 3.6 + 8)}" y="-11" width="${text.length * 7.2 + 16}" height="22" rx="11"/><text text-anchor="middle" dy="4">${esc(text)}</text></g>`;
     })
     .join("");
   const nodes = wt.nodes
@@ -130,7 +152,7 @@ export function diagramSVG(wt, { prefix = "d" } = {}) {
     .join("");
   const marker = (id, cls) =>
     `<marker id="${prefix}-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="${cls}" d="M0,0 L10,5 L0,10 z"/></marker>`;
-  return `<svg class="diagram" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><defs>${marker("arrow", "arrow")}${marker("arrow-lit", "arrow-lit")}</defs><g class="edges">${edges}</g><g class="nodes">${nodes}</g></svg>`;
+  return `<svg class="diagram" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><defs>${marker("arrow", "arrow")}${marker("arrow-lit", "arrow-lit")}</defs><g class="edges">${edges}</g><g class="nodes">${nodes}</g><g class="labels">${labels}</g></svg>`;
 }
 
 const KEYWORDS = new Set(
