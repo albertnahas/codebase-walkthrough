@@ -73,10 +73,16 @@ function speak(text, file, voice, cwd) {
 function captions(text, start, length) {
   const chunks = [];
   for (const sentence of text.match(/[^.!?]+[.!?]*/g) || [text]) {
-    const words = sentence.trim().split(/\s+/);
-    const parts = Math.ceil(words.length / 14);
-    const per = Math.ceil(words.length / parts);
-    for (let i = 0; i < words.length; i += per) chunks.push(words.slice(i, i + per).join(" "));
+    // Long sentences break at a comma or colon near the middle, else at the middle.
+    let rest = sentence.trim().split(/\s+/);
+    while (rest.length > 14) {
+      const half = Math.ceil(rest.length / 2);
+      const marks = rest.map((w, i) => (/[,;:]$/.test(w) && i >= 3 && i < rest.length - 3 ? i : -1)).filter((i) => i >= 0);
+      const cut = marks.length ? marks.reduce((a, b) => (Math.abs(b - half) < Math.abs(a - half) ? b : a)) + 1 : half;
+      chunks.push(rest.slice(0, cut).join(" "));
+      rest = rest.slice(cut);
+    }
+    chunks.push(rest.join(" "));
   }
   const total = chunks.reduce((n, c) => n + c.split(/\s+/).length, 0);
   let t = start;
@@ -319,6 +325,8 @@ tl.fromTo("#${b.id}-panel", { opacity: 1 }, { opacity: 0, duration: 0.3 }, ${(b.
   );
   writeFileSync(join(project, "package.json"), JSON.stringify({ name: "walkthrough-video", private: true, type: "module" }, null, 2) + "\n");
 
+  // Bring each voice clip to about -16 LUFS, as loud as its peaks allow.
+  for (const b of beats.filter((b) => b.audio)) npx(["normalize-audio", "--target", `${b.id}-voice`, "--write", "--json"], project);
   console.log(`video: project written to ${project} (${total.toFixed(1)} s); checking…`);
   const findings = checkFindings(project);
   const counts = {};
