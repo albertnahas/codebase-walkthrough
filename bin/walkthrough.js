@@ -23,8 +23,9 @@ const HELP = `walkthrough: a codebase as an interactive onboarding page and a vi
   walkthrough build <walkthrough.json> [--repo <dir>] [-o page.html] [--open]
       Write the interactive page: one HTML file that works offline.
   walkthrough video <walkthrough.json> [--repo <dir>] [--track <id>] [-o out.mp4]
-                    [--voice <id>|none] [--project <dir>]
+                    [--voice <id>|none] [--project <dir>] [--no-render]
       Render one track to MP4 with HyperFrames, narrated by local text to speech.
+      --no-render writes and checks the HyperFrames project only.
 
 The scene file format: docs/scene-format.md`;
 
@@ -111,6 +112,7 @@ async function main() {
       out,
       voice: args.voice === "none" ? null : args.voice || "am_michael",
       project: resolve(args.project || out.replace(/\.mp4$/, "") + "-video"),
+      render: !args["no-render"],
     });
     return;
   }

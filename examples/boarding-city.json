@@ -1,0 +1,721 @@
+{
+  "version": 1,
+  "title": "Boarding City",
+  "subtitle": "Turns a public JavaScript or TypeScript repo into a 3D city, then walks you through real user actions in the code.",
+  "repo": {
+    "name": "boarding-city",
+    "commit": "ee759ae92852031180adba2a21adc1f95f770d99",
+    "path": "../../boarding-city"
+  },
+  "nodes": [
+    {
+      "id": "site",
+      "label": "Web page",
+      "sub": "static HTML + JS",
+      "kind": "client",
+      "col": 0,
+      "row": 1,
+      "files": [
+        "site/index.html",
+        "boarding_city/assets/template.html"
+      ],
+      "summary": "The landing page lists built cities, asks for an estimate, starts a build and polls its progress. The city itself is one self-contained page with three.js."
+    },
+    {
+      "id": "api",
+      "label": "API",
+      "sub": "FastAPI on Vercel",
+      "kind": "service",
+      "col": 1,
+      "row": 1,
+      "files": [
+        "api/index.py",
+        "vercel.json"
+      ],
+      "summary": "Five routes: estimate, build, job progress, recent cities and city pages. It checks input, rate limits and the budget, then hands the work to the worker."
+    },
+    {
+      "id": "worker",
+      "label": "Build worker",
+      "sub": "background job",
+      "kind": "job",
+      "col": 2,
+      "row": 1,
+      "files": [
+        "boarding_city/cloud/worker.py",
+        "boarding_city/cloud/stages.py",
+        "boarding_city/cloud/jobs.py"
+      ],
+      "summary": "Runs a build stage by stage after the 202 is sent. Each stage saves its output, so a build that gets cut off resumes from the first unfinished stage."
+    },
+    {
+      "id": "engine",
+      "label": "Analysis engine",
+      "sub": "Python",
+      "kind": "service",
+      "col": 3,
+      "row": 1,
+      "files": [
+        "boarding_city/extract.py",
+        "boarding_city/graph.py",
+        "boarding_city/flows.py",
+        "boarding_city/city.py",
+        "boarding_city/reach.py",
+        "boarding_city/layers.py"
+      ],
+      "summary": "Reads source with regexes into files, functions and imports, builds a call graph, asks the AI to propose and trace user flows, then checks every step against the code."
+    },
+    {
+      "id": "render",
+      "label": "City renderer",
+      "sub": "site.py + inject_*",
+      "kind": "service",
+      "col": 4,
+      "row": 1,
+      "files": [
+        "boarding_city/site.py",
+        "boarding_city/inject_nav.py",
+        "boarding_city/inject_fog.py",
+        "boarding_city/inject_learn.py"
+      ],
+      "summary": "Inlines the city data into one HTML template and layers on features (fog, navigation, search, learning, health, stats). It also sets a strict Content-Security-Policy."
+    },
+    {
+      "id": "blob",
+      "label": "Blob storage",
+      "sub": "Vercel Blob",
+      "kind": "store",
+      "col": 2,
+      "row": 0,
+      "files": [
+        "boarding_city/cloud/store.py"
+      ],
+      "summary": "The only storage. Everything is written once: job state snapshots, stage outputs, leases, spend markers, rate-limit markers and finished cities."
+    },
+    {
+      "id": "github",
+      "label": "GitHub",
+      "sub": "tarball + API",
+      "kind": "external",
+      "col": 4,
+      "row": 0,
+      "files": [
+        "boarding_city/repo.py"
+      ],
+      "summary": "Source of the public repository being mapped. Only github.com is allowed, and archive size and file count are capped."
+    },
+    {
+      "id": "openai",
+      "label": "OpenAI",
+      "sub": "Responses API",
+      "kind": "external",
+      "col": 4,
+      "row": 2,
+      "files": [
+        "boarding_city/llm.py",
+        "boarding_city/config.py"
+      ],
+      "summary": "Names districts, proposes user actions, traces each one through functions and writes the newspaper. Every call returns structured JSON and its cost is logged."
+    },
+    {
+      "id": "cli",
+      "label": "CLI",
+      "sub": "python -m boarding_city",
+      "kind": "client",
+      "col": 2,
+      "row": 2,
+      "files": [
+        "boarding_city/__main__.py"
+      ],
+      "summary": "The local way to build a city with no size or cost cap, caching every step on disk under .cache. It writes the result into site/<key>/."
+    }
+  ],
+  "edges": [
+    {
+      "id": "site-api",
+      "from": "site",
+      "to": "api",
+      "label": "/api/*"
+    },
+    {
+      "id": "api-worker",
+      "from": "api",
+      "to": "worker",
+      "label": "wait_until"
+    },
+    {
+      "id": "api-blob",
+      "from": "api",
+      "to": "blob",
+      "label": "state, limits"
+    },
+    {
+      "id": "worker-blob",
+      "from": "worker",
+      "to": "blob",
+      "label": "stage output"
+    },
+    {
+      "id": "worker-engine",
+      "from": "worker",
+      "to": "engine",
+      "label": "run stages"
+    },
+    {
+      "id": "engine-github",
+      "from": "engine",
+      "to": "github",
+      "label": "fetch source"
+    },
+    {
+      "id": "engine-openai",
+      "from": "engine",
+      "to": "openai",
+      "label": "AI calls"
+    },
+    {
+      "id": "engine-render",
+      "from": "engine",
+      "to": "render",
+      "label": "city data"
+    },
+    {
+      "id": "api-render",
+      "from": "api",
+      "to": "render",
+      "label": "serve city"
+    },
+    {
+      "id": "cli-engine",
+      "from": "cli",
+      "to": "engine",
+      "label": "build"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "tour",
+      "title": "The parts",
+      "summary": "Boarding City maps a JavaScript or TypeScript repo as a 3D city. Here are the parts, left to right.",
+      "scenes": [
+        {
+          "id": "overview",
+          "title": "What it does",
+          "narration": "You give it a public JS or TS repo. It makes a 3D city: files are buildings, folders are districts. Then it traces real user actions, like drawing a rectangle, through the code, step by step.",
+          "nodes": [
+            "site",
+            "engine",
+            "render"
+          ],
+          "edges": [],
+          "code": [
+            {
+              "file": "README.md",
+              "lines": [
+                5,
+                5
+              ],
+              "anchor": "Boarding City turns a JavaScript/TypeScript repository",
+              "label": "The README pitch"
+            }
+          ]
+        },
+        {
+          "id": "site",
+          "title": "The web page",
+          "narration": "The front page is plain static HTML. It lists built cities, asks the API for an estimate, starts a build, then polls for progress. There is no framework and no build step.",
+          "nodes": [
+            "site"
+          ],
+          "edges": [
+            "site-api"
+          ],
+          "code": [
+            {
+              "file": "site/index.html",
+              "lines": [
+                192,
+                196
+              ],
+              "anchor": "async function api",
+              "label": "One helper for every API call"
+            }
+          ]
+        },
+        {
+          "id": "api",
+          "title": "The API",
+          "narration": "One FastAPI app serves every /api route. The estimate route sizes the repo and prices the build. It does not run the build. Vercel rewrites all /api paths to this one file.",
+          "nodes": [
+            "api"
+          ],
+          "edges": [
+            "site-api",
+            "api-blob"
+          ],
+          "code": [
+            {
+              "file": "api/index.py",
+              "lines": [
+                44,
+                62
+              ],
+              "anchor": "@app.post(\"/api/estimate\")",
+              "label": "Estimate route"
+            }
+          ]
+        },
+        {
+          "id": "worker",
+          "title": "The build worker",
+          "narration": "A build runs in the background of the request that started it. The worker walks the job's stages in order, saves each result, and stops if a newer run has taken over the job.",
+          "nodes": [
+            "worker",
+            "blob"
+          ],
+          "edges": [
+            "api-worker",
+            "worker-blob"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/cloud/worker.py",
+              "lines": [
+                20,
+                34
+              ],
+              "anchor": "def run(job",
+              "label": "The stage loop"
+            }
+          ]
+        },
+        {
+          "id": "engine",
+          "title": "The analysis engine",
+          "narration": "This is the core. It reads source with regexes, builds a call graph, asks the AI for user actions and traces them, then keeps only steps that point at real functions.",
+          "nodes": [
+            "engine",
+            "github",
+            "openai"
+          ],
+          "edges": [
+            "worker-engine",
+            "engine-github",
+            "engine-openai"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/__main__.py",
+              "lines": [
+                39,
+                48
+              ],
+              "anchor": "S = step(work, \"structure\"",
+              "label": "The pipeline, in order"
+            }
+          ]
+        },
+        {
+          "id": "render",
+          "title": "The city renderer",
+          "narration": "The finished data is stuffed into one HTML template. Then a chain of injectors adds fog of war, navigation, search, learning and health layers. A strict content policy blocks any script from the mapped repo.",
+          "nodes": [
+            "render"
+          ],
+          "edges": [
+            "engine-render",
+            "api-render"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/site.py",
+              "lines": [
+                8,
+                18
+              ],
+              "anchor": "def page",
+              "label": "Template plus injectors"
+            }
+          ]
+        },
+        {
+          "id": "storage",
+          "title": "Storage and limits",
+          "narration": "Blob storage is the only database. Files are never overwritten. Counters are folders of small marker files, so concurrent builds cannot race. Rate limits and the daily spend cap are built this way.",
+          "nodes": [
+            "blob"
+          ],
+          "edges": [
+            "api-blob",
+            "worker-blob"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/cloud/jobs.py",
+              "lines": [
+                1,
+                12
+              ],
+              "anchor": "Blob layout",
+              "label": "The storage map"
+            }
+          ]
+        },
+        {
+          "id": "cli",
+          "title": "The command line",
+          "narration": "The CLI runs the same pipeline on your machine with no size or cost cap. Each step's output is cached by commit, so running the same build twice costs nothing the second time.",
+          "nodes": [
+            "cli",
+            "engine"
+          ],
+          "edges": [
+            "cli-engine"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/__main__.py",
+              "lines": [
+                15,
+                24
+              ],
+              "anchor": "def step(",
+              "label": "Cache each step on disk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "journey",
+      "title": "Follow one item",
+      "summary": "One build of one repo, from typing its name to opening its city.",
+      "scenes": [
+        {
+          "id": "j-estimate",
+          "title": "1. Ask for an estimate",
+          "narration": "You type owner/name. The page posts it to the estimate route. The API limits estimates per hour, pins the repo to a commit, counts files and returns a price range and a time range.",
+          "nodes": [
+            "site",
+            "api",
+            "github"
+          ],
+          "edges": [
+            "site-api"
+          ],
+          "code": [
+            {
+              "file": "api/index.py",
+              "lines": [
+                44,
+                56
+              ],
+              "anchor": "jobs.take(\"estimate\"",
+              "label": "Rate limit, resolve, count"
+            }
+          ]
+        },
+        {
+          "id": "j-build",
+          "title": "2. Start the build",
+          "narration": "The build route re-checks size, reserves the estimated cost against today's budget, writes the first job state and claims run zero. Then it sends 202 and the work continues in the background.",
+          "nodes": [
+            "api",
+            "blob",
+            "worker"
+          ],
+          "edges": [
+            "api-blob",
+            "api-worker"
+          ],
+          "code": [
+            {
+              "file": "api/index.py",
+              "lines": [
+                86,
+                95
+              ],
+              "anchor": "jobs.reserve(job, usd)",
+              "label": "Reserve, save, lease, run"
+            }
+          ]
+        },
+        {
+          "id": "j-lease",
+          "title": "3. One runner at a time",
+          "narration": "A lease is a file that can only be created once. Whoever creates it is the job's only runner. That is how two polls cannot both resume the same build.",
+          "nodes": [
+            "worker",
+            "blob"
+          ],
+          "edges": [
+            "worker-blob"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/cloud/jobs.py",
+              "lines": [
+                111,
+                114
+              ],
+              "anchor": "def lease",
+              "label": "Create-only lease"
+            },
+            {
+              "file": "boarding_city/cloud/store.py",
+              "lines": [
+                14,
+                22
+              ],
+              "anchor": "def create(path",
+              "label": "Write only if absent"
+            }
+          ]
+        },
+        {
+          "id": "j-fetch",
+          "title": "4. Fetch and map the source",
+          "narration": "The fetch stage downloads the commit's tarball from GitHub and lists JS and TS files. The structure stage turns them into files, functions and imports, and posts a first skyline snapshot.",
+          "nodes": [
+            "worker",
+            "engine",
+            "github"
+          ],
+          "edges": [
+            "worker-engine",
+            "engine-github"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/cloud/stages.py",
+              "lines": [
+                111,
+                129
+              ],
+              "anchor": "def s_fetch",
+              "label": "Fetch then structure"
+            }
+          ]
+        },
+        {
+          "id": "j-flows",
+          "title": "5. Trace the user actions",
+          "narration": "The AI proposes user actions, one stage per action. Each trace picks functions from a listing, so a made up function can be dropped. Tracing stops before the per build dollar cap.",
+          "nodes": [
+            "engine",
+            "openai"
+          ],
+          "edges": [
+            "engine-openai"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/cloud/stages.py",
+              "lines": [
+                104,
+                108
+              ],
+              "anchor": "def over_cap",
+              "label": "The cost cap check"
+            },
+            {
+              "file": "boarding_city/flows.py",
+              "lines": [
+                113,
+                118
+              ],
+              "anchor": "def verify",
+              "label": "Keep only real functions"
+            }
+          ]
+        },
+        {
+          "id": "j-finish",
+          "title": "6. Finish and publish",
+          "narration": "When the last stage is done, the worker assembles the city and stores its data and a small metadata file under the cache key. The job is then marked done.",
+          "nodes": [
+            "worker",
+            "blob"
+          ],
+          "edges": [
+            "worker-blob"
+          ],
+          "code": [
+            {
+              "file": "boarding_city/cloud/stages.py",
+              "lines": [
+                290,
+                301
+              ],
+              "anchor": "def finish",
+              "label": "Publish the city"
+            }
+          ]
+        },
+        {
+          "id": "j-open",
+          "title": "7. See the city",
+          "narration": "The page polls the job, then opens the city through the city route. It renders from stored data with the current front end, so old cities get new fixes and a strict content policy.",
+          "nodes": [
+            "site",
+            "api",
+            "render"
+          ],
+          "edges": [
+            "site-api",
+            "api-render"
+          ],
+          "code": [
+            {
+              "file": "api/index.py",
+              "lines": [
+                142,
+                148
+              ],
+              "anchor": "@app.get(\"/api/city\")",
+              "label": "Serve a city on this origin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "changes",
+      "title": "Make a change",
+      "summary": "The most likely first changes, and the exact files to touch.",
+      "scenes": [
+        {
+          "id": "c-run",
+          "title": "Run it locally",
+          "narration": "Install the requirements, copy the env example and add an OpenAI key, then build a repo from the command line. Open site/index.html or serve the site folder to see the result.",
+          "nodes": [
+            "cli"
+          ],
+          "edges": [],
+          "code": [
+            {
+              "file": "README.md",
+              "lines": [
+                46,
+                49
+              ],
+              "anchor": "pip install -r requirements.txt",
+              "label": "Commands from the README"
+            },
+            {
+              "file": ".env.example",
+              "lines": [
+                1,
+                2
+              ],
+              "anchor": "OPENAI_API_KEY=",
+              "label": "The one required key"
+            }
+          ]
+        },
+        {
+          "id": "c-tests",
+          "title": "Run the tests",
+          "narration": "There are no unit tests. The only check is a browser smoke test that opens every city in site/repos.json and plays a walkthrough. Install playwright once, then run it with node.",
+          "nodes": [
+            "site",
+            "render"
+          ],
+          "edges": [],
+          "code": [
+            {
+              "file": "scripts/smoke.cjs",
+              "lines": [
+                1,
+                5
+              ],
+              "anchor": "Smoke test",
+              "label": "How to run the smoke test"
+            }
+          ]
+        },
+        {
+          "id": "c-feature",
+          "title": "Add a city layer",
+          "narration": "New page features are injectors. Write an inject_something.py that edits the template HTML, then add it to the chain in site.page. Mirror inject_census.py, the smallest one.",
+          "nodes": [
+            "render"
+          ],
+          "edges": [],
+          "code": [
+            {
+              "file": "boarding_city/site.py",
+              "lines": [
+                8,
+                18
+              ],
+              "anchor": "h = inject_census.inject(",
+              "label": "Add yours to this chain"
+            }
+          ]
+        },
+        {
+          "id": "c-limits",
+          "title": "Change limits and cost",
+          "narration": "Per build cap, daily cap, builds per hour and max files are environment settings with defaults in jobs.py. Change the defaults there, and the matching keys in .env.example.",
+          "nodes": [
+            "api",
+            "worker"
+          ],
+          "edges": [],
+          "code": [
+            {
+              "file": "boarding_city/cloud/jobs.py",
+              "lines": [
+                17,
+                22
+              ],
+              "anchor": "BUILD_CAP =",
+              "label": "Limits and their defaults"
+            }
+          ]
+        },
+        {
+          "id": "c-models",
+          "title": "Switch AI models",
+          "narration": "Models and reasoning effort come from env vars with defaults in config.py. Prices for the cost report live in the same file, so add a price when you add a model.",
+          "nodes": [
+            "openai"
+          ],
+          "edges": [],
+          "code": [
+            {
+              "file": "boarding_city/config.py",
+              "lines": [
+                20,
+                23
+              ],
+              "anchor": "MODELS = {",
+              "label": "Default models"
+            }
+          ]
+        },
+        {
+          "id": "c-parse",
+          "title": "Improve code detection",
+          "narration": "Functions and imports are found by regexes, not a real parser. To catch a missed declaration style, edit the patterns at the top of extract.py, then rebuild a repo to compare.",
+          "nodes": [
+            "engine"
+          ],
+          "edges": [],
+          "code": [
+            {
+              "file": "boarding_city/extract.py",
+              "lines": [
+                5,
+                14
+              ],
+              "anchor": "TOP = re.compile",
+              "label": "Declaration patterns"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -116,15 +116,16 @@ export function diagramSVG(wt, { prefix = "d" } = {}) {
       const b = box.get(n.id);
       const kind = n.kind || "service";
       const lines = wrap(n.label, 18);
-      const ty = n.sub ? (lines.length > 1 ? 30 : 38) : lines.length > 1 ? 38 : 49;
+      const ty = n.sub ? (lines.length > 1 ? 28 : 36) : lines.length > 1 ? 38 : 50;
       const label = lines
-        .map((l, i) => `<text class="node-label" x="${b.w / 2}" y="${ty + i * 20}" text-anchor="middle">${esc(l)}</text>`)
+        .map((l, i) => `<text class="node-label" x="${b.w / 2}" y="${ty + i * 22}" text-anchor="middle">${esc(l)}</text>`)
         .join("");
+      const subText = n.sub && n.sub.length > 28 ? n.sub.slice(0, 27).trimEnd() + "…" : n.sub;
       const sub = n.sub
-        ? `<text class="node-sub" x="${b.w / 2}" y="${ty + lines.length * 20 + 2}" text-anchor="middle">${esc(n.sub)}</text>`
+        ? `<text class="node-sub" x="${b.w / 2}" y="${ty + lines.length * 22 + 6}" text-anchor="middle"><title>${esc(n.sub)}</title>${esc(subText)}</text>`
         : "";
       const cap = kind === "store" ? `<path class="node-cap" d="M14,14 Q${b.w / 2},30 ${b.w - 14},14"/>` : "";
-      return `<g class="node kind-${esc(kind)}" data-node="${esc(n.id)}" id="${prefix}-n-${esc(n.id)}" transform="translate(${b.x},${b.y})" tabindex="0" role="button" aria-label="${esc(n.label)}"><rect class="node-glow" x="-6" y="-6" width="${b.w + 12}" height="${b.h + 12}" rx="20"/><rect class="node-box" width="${b.w}" height="${b.h}" rx="14"/>${cap}${label}${sub}</g>`;
+      return `<g class="node kind-${esc(kind)}" data-node="${esc(n.id)}" id="${prefix}-n-${esc(n.id)}" transform="translate(${b.x},${b.y})" tabindex="0" role="button" aria-label="${esc(n.label)}"><g class="node-body"><rect class="node-glow" x="-6" y="-6" width="${b.w + 12}" height="${b.h + 12}" rx="20"/><rect class="node-box" width="${b.w}" height="${b.h}" rx="14"/>${cap}${label}${sub}</g></g>`;
     })
     .join("");
   const marker = (id, cls) =>

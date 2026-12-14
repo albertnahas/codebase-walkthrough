@@ -2,22 +2,21 @@
    custom properties the host sets (see player.css and video.js). */
 
 .diagram { width: 100%; height: 100%; display: block; overflow: visible; font-family: var(--font-ui); }
-.diagram .node { cursor: pointer; transition: opacity 0.5s ease; outline: none; }
-.diagram .node-box { fill: var(--node-bg); stroke: var(--line-strong); stroke-width: 1.5; transition: fill 0.4s ease, stroke 0.4s ease; }
-.diagram .node-glow { fill: none; stroke: var(--accent); stroke-width: 5; opacity: 0; transition: opacity 0.45s ease; }
+.diagram .node { cursor: pointer; outline: none; }
+.diagram .node-box { fill: var(--node-bg); stroke: var(--line-strong); stroke-width: 1.5; }
+.diagram .node-glow { fill: none; stroke: var(--accent); stroke-width: 5; opacity: 0; }
 .diagram .node-cap { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
 .diagram .kind-external .node-box { stroke-dasharray: 6 5; }
 .diagram .kind-store .node-box { rx: 18; }
 .diagram .node-label { fill: var(--ink); font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
 .diagram .node-sub { fill: var(--muted); font-size: 13.5px; font-family: var(--font-mono); }
-.diagram .edge-base { fill: none; stroke: var(--line-strong); stroke-width: 1.6; transition: opacity 0.5s ease; }
-.diagram .edge-lit { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s ease; }
+.diagram .edge-base { fill: none; stroke: var(--line-strong); stroke-width: 1.6; }
+.diagram .edge-lit { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
 .diagram .edge-flow { fill: none; stroke: var(--accent-ink); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0.004 0.06; opacity: 0; }
 .diagram .arrow { fill: var(--line-strong); }
 .diagram .arrow-lit { fill: var(--accent); }
 .diagram .edge-label rect { fill: var(--surface); stroke: var(--line); }
 .diagram .edge-label text { fill: var(--muted); font-size: 12.5px; font-family: var(--font-mono); }
-.diagram .edge-label { transition: opacity 0.5s ease; }
 
 /* A scene that lights something dims everything else. */
 .diagram.focus .node:not(.lit) { opacity: 0.42; }

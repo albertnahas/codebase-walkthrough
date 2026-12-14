@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { snippets, snippetKey } from "./check.js";
-import { codeHTML, diagramSVG, esc } from "./render.js";
+import { codeHTML, diagramSVG, esc, layout } from "./render.js";
 
 const HF = ["-y", "hyperframes@0.10.43"];
 const W = 1920;
@@ -22,6 +22,26 @@ const asset = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), "u
 
 function npx(args, cwd) {
   return execFileSync("npx", [...HF, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20 });
+}
+
+// Every finding of `hyperframes check`, wherever it sits in the report.
+function checkFindings(project) {
+  let out;
+  try {
+    out = npx(["check", "--json"], project);
+  } catch (e) {
+    out = e.stdout;
+  }
+  const found = [];
+  const walk = (x) => {
+    if (Array.isArray(x)) x.forEach(walk);
+    else if (x && typeof x === "object") {
+      if (x.code && x.severity) found.push(x);
+      Object.values(x).forEach(walk);
+    }
+  };
+  walk(JSON.parse(out));
+  return found;
 }
 
 // Length of a PCM WAV file in seconds, from its header.
@@ -75,11 +95,10 @@ const STYLE = `
     --line: ${COLORS.line}; --line-strong: ${COLORS.lineStrong}; --accent: ${COLORS.accent}; --accent-ink: ${COLORS.accentInk};
     --accent-soft: ${COLORS.nodeLit}; --hl-bg: rgba(45, 212, 191, 0.12); --code-bg: #0e141c; --code-ink: #d5dde6;
     --tok-k: #c792ea; --tok-s: #a5d6a7; --tok-c: #6b7889; --tok-n: #f5b971; --tok-f: #82aaff; }
-  #root * { transition: none !important; animation: none !important; }
   .top { position: absolute; left: 96px; right: 96px; top: 56px; display: flex; justify-content: space-between; font-size: 22px; color: ${COLORS.muted}; font-weight: 500; }
   .top b { color: ${COLORS.ink}; font-weight: 700; }
   .top .count { font-variant-numeric: tabular-nums; color: ${COLORS.accentInk}; }
-  .stage { position: absolute; left: 96px; top: 130px; width: 940px; height: 720px; border: 1px solid ${COLORS.line}; border-radius: 28px; background: ${COLORS.surface}; padding: 28px; }
+  .stage { position: absolute; left: 96px; top: 130px; width: 940px; height: 720px; border: 1px solid ${COLORS.line}; border-radius: 28px; background: ${COLORS.surface}; padding: 28px; overflow: hidden; }
   .stage svg { width: 100%; height: 100%; }
   .panel { position: absolute; left: 1090px; top: 130px; width: 734px; height: 720px; display: flex; flex-direction: column; gap: 22px; }
   .kicker { font-size: 20px; font-weight: 600; color: ${COLORS.accentInk}; letter-spacing: 0.02em; }
@@ -106,14 +125,40 @@ window.__timelines["${id}"] = tl;
 </template>
 `;
 
+// The stage's inner size; camera boxes keep this shape so nothing letterboxes.
+const STAGE = { w: 884, h: 664 };
+
+// Camera box around the lit boxes (the whole diagram when nothing or everything
+// is lit), padded and widened to the stage's shape.
+function cameraOf(wt, ids) {
+  const geo = layout(wt);
+  const boxes = ids.map((id) => geo.box.get(id)).filter(Boolean);
+  const all = !boxes.length || boxes.length === wt.nodes.length;
+  const pad = all ? 0 : 48;
+  let x0 = all ? 0 : Math.min(...boxes.map((b) => b.x)) - pad;
+  let y0 = all ? 0 : Math.min(...boxes.map((b) => b.y)) - pad;
+  let x1 = all ? geo.width : Math.max(...boxes.map((b) => b.x + b.w)) + pad;
+  let y1 = all ? geo.height : Math.max(...boxes.map((b) => b.y + b.h)) + pad;
+  let w = Math.max(x1 - x0, 620);
+  let h = y1 - y0;
+  if (w / h > STAGE.w / STAGE.h) h = (w * STAGE.h) / STAGE.w;
+  else w = (h * STAGE.w) / STAGE.h;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const box = (k) => [cx - (w * k) / 2, cy - (h * k) / 2, w * k, h * k].map((v) => v.toFixed(1)).join(" ");
+  // A slow push-in across the scene keeps the frame alive while the voice talks.
+  return { view: box(1), push: box(0.95) };
+}
+
 // Per-node and per-edge visual state, so a scene can tween from the last one.
 function stateOf(wt, scene) {
   const nodes = new Set(scene?.nodes || []);
   const edges = new Set(scene?.edges || []);
   const focus = nodes.size + edges.size > 0;
   return {
-    node: Object.fromEntries(wt.nodes.map((n) => [n.id, { lit: nodes.has(n.id), opacity: focus && !nodes.has(n.id) ? 0.3 : 1 }])),
-    edge: Object.fromEntries(wt.edges.map((e) => [e.id, { lit: edges.has(e.id), opacity: focus && !edges.has(e.id) ? 0.22 : 1 }])),
+    ...cameraOf(wt, [...nodes]),
+    node: Object.fromEntries(wt.nodes.map((n) => [n.id, { lit: nodes.has(n.id), opacity: focus && !nodes.has(n.id) ? 0.4 : 1 }])),
+    edge: Object.fromEntries(wt.edges.map((e) => [e.id, { lit: edges.has(e.id), opacity: focus && !edges.has(e.id) ? 0.3 : 1 }])),
   };
 }
 
@@ -123,13 +168,17 @@ function diagramScript(prefix, from, to, length, { build = false } = {}) {
 const C = ${JSON.stringify(COLORS)};
 const tl = gsap.timeline({ paused: true });
 const q = (s) => document.querySelector(s);
+const svg = q("#" + D.prefix + "-stage svg");
+tl.fromTo(svg, { attr: { viewBox: D.from.push } }, { attr: { viewBox: D.to.view }, duration: 1.1, ease: "power2.inOut" }, 0);
+tl.fromTo(svg, { attr: { viewBox: D.to.view } }, { attr: { viewBox: D.to.push }, duration: Math.max(0.5, D.length - 1.1), ease: "none" }, 1.1);
 let i = 0;
 for (const id in D.to.node) {
   const g = q("#" + D.prefix + "-n-" + CSS.escape(id));
   const a = D.from.node[id], b = D.to.node[id];
   const at = D.build ? 0.3 + i++ * 0.12 : 0.1;
-  tl.fromTo(g, { opacity: D.build ? 0 : a.opacity, y: D.build ? 14 : 0 }, { opacity: b.opacity, y: 0, duration: 0.55, ease: "power2.out" }, at);
-  tl.fromTo(g.querySelector(".node-glow"), { opacity: a.lit ? 1 : 0 }, { opacity: b.lit ? 1 : 0, duration: 0.5 }, at);
+  tl.fromTo(g, { opacity: D.build ? 0 : a.opacity }, { opacity: b.opacity, duration: 0.55, ease: "power2.out" }, at);
+  if (D.build) tl.fromTo(g.querySelector(".node-body"), { y: 14 }, { y: 0, duration: 0.55, ease: "power2.out" }, at);
+  tl.fromTo(g.querySelector(".node-glow"), { opacity: a.lit ? 0.35 : 0 }, { opacity: b.lit ? 0.35 : 0, duration: 0.5 }, at);
   tl.fromTo(g.querySelector(".node-box"), { fill: a.lit ? C.nodeLit : C.node, stroke: a.lit ? C.accent : C.lineStrong },
     { fill: b.lit ? C.nodeLit : C.node, stroke: b.lit ? C.accent : C.lineStrong, duration: 0.5 }, at);
 }
@@ -153,7 +202,7 @@ for (const id in D.to.edge) {
 }`;
 }
 
-export async function renderVideo(wt, repo, { track: trackId, out, voice, project }) {
+export async function renderVideo(wt, repo, { track: trackId, out, voice, project, render = true }) {
   const track = trackId ? wt.tracks.find((t) => t.id === trackId) : wt.tracks[0];
   if (!track) throw new Error(`no track "${trackId}"; tracks: ${wt.tracks.map((t) => t.id).join(", ")}`);
   mkdirSync(join(project, "compositions"), { recursive: true });
@@ -184,14 +233,14 @@ export async function renderVideo(wt, repo, { track: trackId, out, voice, projec
     captions(b.text, b.voiceAt, b.speech)
       .map((c, k) => `<div id="${b.id}-cap${k}" class="cap clip" data-start="${c.start}" data-duration="${c.duration}">${esc(c.text)}</div>`)
       .join("\n");
-  const blank = { node: Object.fromEntries(wt.nodes.map((n) => [n.id, { lit: false, opacity: 1 }])), edge: Object.fromEntries(wt.edges.map((e) => [e.id, { lit: false, opacity: 1 }])) };
+  const blank = stateOf(wt, null);
 
   // Intro: the diagram builds box by box while the title lands.
   writeFileSync(
     join(project, "compositions", "intro.html"),
     page(
       "intro",
-      `${top("")}<div class="stage" data-layout-allow-overflow>${diagramSVG(wt, { prefix: "intro" })}</div>
+      `${top("")}<div class="stage" id="intro-stage" data-layout-allow-overflow>${diagramSVG(wt, { prefix: "intro" })}</div>
 <div class="panel"><div class="kicker" id="intro-kicker">Codebase walkthrough</div><h1 id="intro-title">${esc(wt.title)}</h1><p class="lead" id="intro-lead">${esc(track.title)}${wt.subtitle ? `: ${esc(wt.subtitle)}` : ""}</p></div>
 ${caps(intro)}`,
       `${diagramScript("intro", blank, blank, intro.length, { build: true })}
@@ -215,7 +264,7 @@ tl.fromTo(".panel", { opacity: 1 }, { opacity: 0, duration: 0.3 }, ${intro.lengt
       join(project, "compositions", `${b.id}.html`),
       page(
         b.id,
-        `${top(`${i + 1} / ${track.scenes.length}`)}<div class="stage" data-layout-allow-overflow>${diagramSVG(wt, { prefix: b.id })}</div>
+        `${top(`${i + 1} / ${track.scenes.length}`)}<div class="stage" id="${b.id}-stage" data-layout-allow-overflow>${diagramSVG(wt, { prefix: b.id })}</div>
 <div class="panel" id="${b.id}-panel"><h2 id="${b.id}-title">${esc(s.title)}</h2>${code}</div>
 ${caps(b)}`,
         `${diagramScript(b.id, prev, cur, b.length)}
@@ -238,7 +287,7 @@ tl.fromTo("#${b.id}-panel", { opacity: 1 }, { opacity: 0, duration: 0.3 }, ${(b.
     .join("\n      ");
   const audio = beats
     .filter((b) => b.audio)
-    .map((b) => `<audio id="${b.id}-voice" class="clip" src="${b.audio}" data-start="${(b.start + b.voiceAt).toFixed(2)}" data-track-index="2" data-volume="1"></audio>`)
+    .map((b) => `<audio id="${b.id}-voice" class="clip" src="${b.audio}" data-start="${(b.start + b.voiceAt).toFixed(2)}" data-duration="${b.speech.toFixed(2)}" data-track-index="2" data-volume="1"></audio>`)
     .join("\n      ");
   writeFileSync(
     join(project, "index.html"),
@@ -271,13 +320,12 @@ tl.fromTo("#${b.id}-panel", { opacity: 1 }, { opacity: 0, duration: 0.3 }, ${(b.
   writeFileSync(join(project, "package.json"), JSON.stringify({ name: "walkthrough-video", private: true, type: "module" }, null, 2) + "\n");
 
   console.log(`video: project written to ${project} (${total.toFixed(1)} s); checking…`);
-  try {
-    const report = JSON.parse(npx(["check", "--json"], project));
-    const errors = (report.errors || report.findings || []).filter?.((f) => (f.severity || f.level) === "error") || [];
-    if (errors.length) console.log(JSON.stringify(errors.slice(0, 8), null, 2));
-  } catch (e) {
-    console.log(`check reported problems:\n${String(e.stdout || e.message).slice(0, 3000)}`);
-  }
+  const findings = checkFindings(project);
+  const counts = {};
+  for (const f of findings) counts[`${f.severity} ${f.code}`] = (counts[`${f.severity} ${f.code}`] || 0) + 1;
+  for (const [k, n] of Object.entries(counts)) console.log(`  ${n} × ${k}`);
+  for (const f of findings.filter((f) => f.severity === "error").slice(0, 5)) console.log(`  ✗ ${f.sourceFile || ""} ${f.selector || ""}: ${f.message}`);
+  if (!render) return console.log(`video: preview with \`npx hyperframes preview\` in ${project}`);
   console.log("video: rendering (a few minutes)…");
   execFileSync("npx", [...HF, "render", "-o", out, "--quiet"], { cwd: project, stdio: "inherit" });
   console.log(`wrote ${out}`);
