@@ -1,0 +1,48 @@
+/* Diagram and code styles shared by the page and the video. Colours come from
+   custom properties the host sets (see player.css and video.js). */
+
+.diagram { width: 100%; height: 100%; display: block; overflow: visible; font-family: var(--font-ui); }
+.diagram .node { cursor: pointer; transition: opacity 0.5s ease; outline: none; }
+.diagram .node-box { fill: var(--node-bg); stroke: var(--line-strong); stroke-width: 1.5; transition: fill 0.4s ease, stroke 0.4s ease; }
+.diagram .node-glow { fill: none; stroke: var(--accent); stroke-width: 5; opacity: 0; transition: opacity 0.45s ease; }
+.diagram .node-cap { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.diagram .kind-external .node-box { stroke-dasharray: 6 5; }
+.diagram .kind-store .node-box { rx: 18; }
+.diagram .node-label { fill: var(--ink); font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+.diagram .node-sub { fill: var(--muted); font-size: 13.5px; font-family: var(--font-mono); }
+.diagram .edge-base { fill: none; stroke: var(--line-strong); stroke-width: 1.6; transition: opacity 0.5s ease; }
+.diagram .edge-lit { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s ease; }
+.diagram .edge-flow { fill: none; stroke: var(--accent-ink); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0.004 0.06; opacity: 0; }
+.diagram .arrow { fill: var(--line-strong); }
+.diagram .arrow-lit { fill: var(--accent); }
+.diagram .edge-label rect { fill: var(--surface); stroke: var(--line); }
+.diagram .edge-label text { fill: var(--muted); font-size: 12.5px; font-family: var(--font-mono); }
+.diagram .edge-label { transition: opacity 0.5s ease; }
+
+/* A scene that lights something dims everything else. */
+.diagram.focus .node:not(.lit) { opacity: 0.42; }
+.diagram.focus .edge:not(.lit) .edge-base,
+.diagram.focus .edge:not(.lit) .edge-label { opacity: 0.3; }
+.diagram .node.lit .node-glow { opacity: 0.35; }
+.diagram .node.lit .node-box { fill: var(--accent-soft); stroke: var(--accent); }
+.diagram .edge.lit .edge-lit { stroke-dashoffset: 0; opacity: 1; }
+.diagram .edge.lit .edge-flow { opacity: 0.9; }
+.diagram .edge.lit .edge-label rect { stroke: var(--accent); }
+.diagram .edge.lit .edge-label text { fill: var(--ink); }
+
+.code { margin: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--code-bg); overflow: hidden; }
+.code figcaption { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.code .path { color: var(--ink); overflow-wrap: anywhere; }
+.code .range { flex: none; font-variant-numeric: tabular-nums; }
+.code-label { padding: 8px 14px 0; font-size: 13px; color: var(--accent-ink); font-weight: 600; }
+.code pre { margin: 0; padding: 8px 0 10px; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; overflow: auto; }
+.code .ln { display: flex; padding: 0 14px 0 0; border-left: 3px solid transparent; }
+.code .ln.hl { background: var(--hl-bg); border-left-color: var(--accent); }
+.code .no { flex: none; width: 3.4em; padding-right: 1em; text-align: right; color: var(--faint); user-select: none; font-variant-numeric: tabular-nums; }
+.code .tx { white-space: pre; color: var(--code-ink); }
+.code .ln:not(.hl) .tx { opacity: 0.62; }
+.t-k { color: var(--tok-k); }
+.t-s { color: var(--tok-s); }
+.t-c { color: var(--tok-c); font-style: italic; }
+.t-n { color: var(--tok-n); }
+.t-f { color: var(--tok-f); }

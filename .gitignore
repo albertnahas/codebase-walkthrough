@@ -1,0 +1,8 @@
+node_modules/
+examples-private/
+.walkthrough-cache/
+*.mp4
+*.wav
+!docs/*.mp4
+.DS_Store
+.claude/

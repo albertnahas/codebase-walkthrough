@@ -1,0 +1,29 @@
+{
+  "name": "codebase-walkthrough",
+  "version": "0.1.0",
+  "description": "Turn any codebase into an interactive onboarding walkthrough and a narrated video, from one editable scene file.",
+  "type": "module",
+  "bin": {
+    "walkthrough": "bin/walkthrough.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "player"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "keywords": [
+    "onboarding",
+    "codebase",
+    "architecture",
+    "walkthrough",
+    "video",
+    "documentation"
+  ],
+  "license": "MIT"
+}
